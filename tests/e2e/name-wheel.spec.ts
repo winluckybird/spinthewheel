@@ -37,8 +37,9 @@ test('no-repeat draws each preset name once before starting a new round', async 
   const winners: string[] = [];
 
   for (let draw = 0; draw < 4; draw += 1) {
+    const previous = (await status.textContent())?.trim() ?? '';
     await page.getByRole('button', { name: 'Spin' }).click();
-    await expect(status).not.toHaveText('Choose options and spin');
+    await expect(status).not.toHaveText(previous, { timeout: 5000 });
     winners.push((await status.textContent())?.trim() ?? '');
   }
 
@@ -61,4 +62,13 @@ test('removing a winner stops that name from being drawn again', async ({ page }
   await page.getByRole('button', { name: 'Spin' }).click();
   await expect(status).not.toHaveText('Choose options and spin');
   await expect(status).not.toHaveText(winner);
+});
+
+test('button spin reveals the winner only after the wheel stops', async ({ page }) => {
+  await page.goto(NAME_WHEEL_URL);
+
+  const status = page.getByRole('status');
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).toHaveText('Choose options and spin');
+  await expect(status).not.toHaveText('Choose options and spin', { timeout: 5000 });
 });

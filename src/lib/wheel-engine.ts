@@ -52,7 +52,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   let options: WheelOption[] = [];
   const listeners = new Set<ResultListener>();
   let destroyed = false;
-  let pendingProgrammaticSpin = false;
+  let pendingSpinResult: SpinResult | null = null;
   let noRepeat = false;
   let drawnIndices = new Set<number>();
 
@@ -66,8 +66,11 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       itemLabelColors: THEMES[config.theme ?? 'light'].labels,
     });
     wheel.onRest = () => {
-      if (!wheel || pendingProgrammaticSpin) {
-        pendingProgrammaticSpin = false;
+      if (!wheel) return;
+      const result = pendingSpinResult;
+      if (result) {
+        pendingSpinResult = null;
+        emit(result);
         return;
       }
       const index = wheel.getCurrentIndex();
@@ -157,10 +160,11 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       assertActive();
       const index = pickIndex();
       const result: SpinResult = { index, option: options[index] };
-      emit(result);
       if (wheel) {
-        pendingProgrammaticSpin = true;
+        pendingSpinResult = result;
         wheel.spinToItem(index, 900, true, 2, 1);
+      } else {
+        emit(result);
       }
       return result;
     },

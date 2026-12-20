@@ -54,4 +54,8 @@
 - 已验证：`npm run typecheck`、`npm test`（8 passed）、`npm run build`、`npm run check:licenses`、`npm run e2e`（22 passed）全绿；lints 0 errors / 0 warnings；无新增依赖。
 - `code-review`（固定点 `9e6719e`）发现并已修复：拖拽路径可通过 `onRest` 绕过不重复契约（不重复开启时关闭轮盘交互，按钮旋转仍走 `pickIndex`）；重复同步轮盘项抽取为 `syncWheelItems()`；重复重置选择状态抽取为 `resetSelection()`；`drawn` 重命名为 `drawnIndices`。
 - 审查中判断性说明：姓名页复用共享 `Wheel` 组件，因此继承已有 localStorage、主题、静音与权重输入，不作为本票新增范围；Open Graph 已覆盖标题与描述，未新增 `og:image` / `og:url`（票面未要求）。
-- 提交：`fcd057d feat: add name wheel template with no-repeat and winner removal`、`79c23c3 fix: address code-review findings for name wheel`。未推送，CI 未在本轮验证。
+- 提交：`fcd057d feat: add name wheel template with no-repeat and winner removal`、`79c23c3 fix: address code-review findings for name wheel`。
+- 推送后 run #12（`a9a765f`）在 `npm run e2e` 失败；API 未暴露具体断言。本地以 `CI=1` 全量复现时发现：结果原先在按钮旋转动画开始前发布，快速连续抽取会让测试读到同一结果；同时确认视觉停止位置、结果与播报应统一在 `onRest` 发布。
+- 已修复：`WheelEngine.spin()` 在存在容器时缓存 `pendingSpinResult`，由 `onRest` 在动画停止时统一发布结果、音效与 `aria-live` 播报；无容器时保持同步公开契约。新增 Playwright 用例先断言按钮点击后仍显示提示、随后才出现结果；不重复用例改为等待每次结果变化后再读取。
+- 拖拽路径仍由 `onRest` 使用 `wheel.getCurrentIndex()` 发布，不重复开启时关闭交互，避免绕过 `pickIndex`；headless 中无法稳定复现第三方拖拽惯性，按代码路径与按钮旋转共用 `onRest` 验证。
+
