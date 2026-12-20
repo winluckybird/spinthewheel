@@ -1,6 +1,6 @@
 # 05: 姓名转盘工具页与可复用模板
 
-**Status:** claimed
+**Status:** resolved
 **Mode:** AFK
 **Blocked by:** 02 首页转盘可旋转
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -25,11 +25,11 @@
 
 ## Acceptance criteria
 
-- [ ] 姓名转盘是独立静态页，禁用 JavaScript 时主要内容可见。
-- [ ] 不重复抽取在一轮内不会重复选中同一选项；一轮结束后行为符合公开契约。
-- [ ] 删除中奖选项后，后续抽取不再包含该选项。
-- [ ] 页面有独立且正确的标题、描述与 Open Graph 元数据。
-- [ ] 项目仍可构建、运行和测试。
+- [x] 姓名转盘是独立静态页，禁用 JavaScript 时主要内容可见。
+- [x] 不重复抽取在一轮内不会重复选中同一选项；一轮结束后行为符合公开契约。
+- [x] 删除中奖选项后，后续抽取不再包含该选项。
+- [x] 页面有独立且正确的标题、描述与 Open Graph 元数据。
+- [x] 项目仍可构建、运行和测试。
 
 ## Testing strategy
 
@@ -44,3 +44,14 @@
 ## Definition of done
 
 - 验收标准全部通过；全量测试绿；无新增依赖；票状态改为 resolved。
+
+## Comments
+
+- 新增 `/en/name-wheel/` 独立静态页，接入结构化预设 `src/content/presets/name-wheel.json` 与类型化入口 `src/lib/presets.ts`；`BaseLayout` 统一输出 `og:type` / `og:title` / `og:description`，工具页有独立标题和描述。
+- `Wheel.astro` 接受 `initialOptions`、`allowNoRepeat`、`allowRemoveWinner`，首页仍使用默认名单；姓名页开启不重复开关与“Remove winner”按钮，删除后同步文本域与引擎选项。
+- `WheelEngine` 新增公开契约 `setNoRepeat` / `removeOption`：不重复按索引集合在候选集内加权抽取，一轮结束自动重置；删除选项会重映射已抽取索引并同步第三方轮盘项。
+- TDD：先以缺失 `setNoRepeat` / `removeOption` 的 3 个 Vitest 用例确认 RED，再实现转 GREEN；页面级先以 `/en/name-wheel/` 404 与缺失控件确认 RED，再实现 3 个 Playwright 用例转 GREEN。
+- 已验证：`npm run typecheck`、`npm test`（8 passed）、`npm run build`、`npm run check:licenses`、`npm run e2e`（22 passed）全绿；lints 0 errors / 0 warnings；无新增依赖。
+- `code-review`（固定点 `9e6719e`）发现并已修复：拖拽路径可通过 `onRest` 绕过不重复契约（不重复开启时关闭轮盘交互，按钮旋转仍走 `pickIndex`）；重复同步轮盘项抽取为 `syncWheelItems()`；重复重置选择状态抽取为 `resetSelection()`；`drawn` 重命名为 `drawnIndices`。
+- 审查中判断性说明：姓名页复用共享 `Wheel` 组件，因此继承已有 localStorage、主题、静音与权重输入，不作为本票新增范围；Open Graph 已覆盖标题与描述，未新增 `og:image` / `og:url`（票面未要求）。
+- 提交：`fcd057d feat: add name wheel template with no-repeat and winner removal`、`79c23c3 fix: address code-review findings for name wheel`。未推送，CI 未在本轮验证。
