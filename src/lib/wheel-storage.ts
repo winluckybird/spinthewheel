@@ -12,11 +12,20 @@ export interface StorageResult<T> {
   warning?: string;
 }
 
+export interface ConfigParseResult {
+  config: WheelConfig | null;
+  warning?: string;
+}
+
 export const CONFIG_VERSION = 1;
 
-const UNREADABLE = 'Saved wheel data was unreadable; starting fresh.';
-const OLD_VERSION = 'Saved wheel data uses an unsupported version; starting fresh.';
+export const UNREADABLE_CONFIG = 'Wheel configuration was unreadable; starting fresh.';
+export const OLD_VERSION_CONFIG = 'Wheel configuration uses an unsupported version; starting fresh.';
 const UNAVAILABLE = 'Local storage unavailable; could not save or load. Wheel still works.';
+
+const MAX_LABEL_LENGTH = 100;
+const MAX_OPTIONS = 1000;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 function keyFor(namespace: string): string {
   return `spin-the-wheel:${namespace}`;
@@ -40,25 +49,51 @@ export function optionsToText(options: WheelOption[]): string {
     .join('\n');
 }
 
-function isValidConfig(value: unknown): value is WheelConfig {
-  if (!value || typeof value !== 'object') return false;
-  const config = value as Partial<WheelConfig>;
-  if (config.version !== CONFIG_VERSION) return false;
-  if (!Array.isArray(config.options)) return false;
-  if (
-    config.options.some(
-      (option) =>
-        !option ||
-        typeof option.label !== 'string' ||
-        option.label.length === 0 ||
-        (option.weight !== undefined && (!Number.isFinite(option.weight) || option.weight <= 0)),
-    )
-  ) {
-    return false;
+export function parseWheelConfig(value: unknown): ConfigParseResult {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { config: null, warning: UNREADABLE_CONFIG };
   }
-  if (config.theme !== 'light' && config.theme !== 'dark') return false;
-  if (typeof config.muted !== 'boolean') return false;
-  return true;
+  const raw = value as Record<string, unknown>;
+  if (raw.version !== CONFIG_VERSION) {
+    return { config: null, warning: OLD_VERSION_CONFIG };
+  }
+  if (!Array.isArray(raw.options) || raw.options.length > MAX_OPTIONS) {
+    return { config: null, warning: UNREADABLE_CONFIG };
+  }
+  if (raw.theme !== 'light' && raw.theme !== 'dark') {
+    return { config: null, warning: UNREADABLE_CONFIG };
+  }
+  if (typeof raw.muted !== 'boolean') {
+    return { config: null, warning: UNREADABLE_CONFIG };
+  }
+
+  const options: WheelOption[] = [];
+  for (const item of raw.options) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { config: null, warning: UNREADABLE_CONFIG };
+    }
+    const option = item as Record<string, unknown>;
+    if (
+      typeof option.label !== 'string' ||
+      option.label.length === 0 ||
+      option.label.length > MAX_LABEL_LENGTH ||
+      CONTROL_CHARS.test(option.label)
+    ) {
+      return { config: null, warning: UNREADABLE_CONFIG };
+    }
+    if (
+      option.weight !== undefined &&
+      (typeof option.weight !== 'number' || !Number.isFinite(option.weight) || option.weight <= 0)
+    ) {
+      return { config: null, warning: UNREADABLE_CONFIG };
+    }
+    options.push({
+      label: option.label,
+      ...(option.weight === undefined ? {} : { weight: option.weight }),
+    });
+  }
+
+  return { config: { version: CONFIG_VERSION, options, theme: raw.theme, muted: raw.muted } };
 }
 
 function withStore<T>(operation: (store: Storage) => StorageResult<T>, unavailableWarning: string): StorageResult<T> {
@@ -84,12 +119,14 @@ export function createWheelStorage(namespace: string) {
       return withStore<WheelConfig>((store) => {
         const raw = store.getItem(key);
         if (!raw) return { value: null };
-        const parsed: unknown = JSON.parse(raw);
-        if (!isValidConfig(parsed)) {
-          const version = (parsed as { version?: unknown } | null)?.version;
-          return { value: null, warning: version === undefined || version === CONFIG_VERSION ? UNREADABLE : OLD_VERSION };
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          return { value: null, warning: UNREADABLE_CONFIG };
         }
-        return { value: parsed };
+        const result = parseWheelConfig(parsed);
+        return result.config ? { value: result.config } : { value: null, warning: result.warning };
       }, UNAVAILABLE);
     },
 

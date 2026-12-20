@@ -1,0 +1,162 @@
+---
+interface Props {
+  id?: string;
+}
+
+const { id = 'wheel-share' } = Astro.props;
+---
+
+<section data-share-root class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
+  <div data-share-prompt hidden class="rounded border border-amber-300 bg-amber-50 p-3">
+    <p data-share-prompt-message class="text-sm"></p>
+    <div class="mt-2 flex flex-wrap gap-2">
+      <button type="button" data-share-load class="rounded bg-blue-700 px-3 py-2 text-white">Load shared wheel</button>
+      <button type="button" data-share-keep class="rounded border border-slate-300 px-3 py-2">Keep my wheel</button>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button" data-share-copy class="rounded bg-slate-800 px-3 py-2 text-white">Copy share link</button>
+    <button type="button" data-share-export class="rounded bg-slate-800 px-3 py-2 text-white">Export JSON</button>
+    <label for={`${id}-import`} class="text-sm font-medium">Import JSON</label>
+    <input id={`${id}-import`} type="file" accept="application/json" data-share-import class="text-sm" />
+  </div>
+
+  <textarea
+    data-share-output
+    aria-label="Share output"
+    readonly
+    rows="4"
+    class="w-full rounded border border-slate-300 p-2 font-mono text-xs"
+  ></textarea>
+  <p data-share-status aria-live="polite" class="min-h-4 text-xs text-amber-700"></p>
+</section>
+
+<script>
+  import type { WheelConfig } from '../lib/wheel-storage';
+  import {
+    copyText,
+    decodeConfigFromHash,
+    encodeConfigToHash,
+    exportConfigToJson,
+    MAX_JSON_LENGTH,
+    parseConfigFromJson,
+  } from '../lib/wheel-share';
+
+  document.querySelectorAll<HTMLElement>('[data-share-root]').forEach((root) => {
+    const prompt = root.querySelector<HTMLElement>('[data-share-prompt]');
+    const promptMessage = root.querySelector<HTMLElement>('[data-share-prompt-message]');
+    const loadButton = root.querySelector<HTMLButtonElement>('[data-share-load]');
+    const keepButton = root.querySelector<HTMLButtonElement>('[data-share-keep]');
+    const copyButton = root.querySelector<HTMLButtonElement>('[data-share-copy]');
+    const exportButton = root.querySelector<HTMLButtonElement>('[data-share-export]');
+    const importInput = root.querySelector<HTMLInputElement>('[data-share-import]');
+    const output = root.querySelector<HTMLTextAreaElement>('[data-share-output]');
+    const status = root.querySelector<HTMLElement>('[data-share-status]');
+
+    if (
+      !prompt ||
+      !promptMessage ||
+      !loadButton ||
+      !keepButton ||
+      !copyButton ||
+      !exportButton ||
+      !importInput ||
+      !output ||
+      !status
+    ) {
+      return;
+    }
+
+    let pendingConfig: WheelConfig | null = null;
+    let requestMode: 'link' | 'json' | null = null;
+
+    function setStatus(message: string): void {
+      status!.textContent = message;
+    }
+
+    function handleHash(): void {
+      const hashResult = decodeConfigFromHash(window.location.hash);
+      if (hashResult.warning) {
+        setStatus(hashResult.warning);
+        pendingConfig = null;
+        prompt.hidden = true;
+        return;
+      }
+      if (hashResult.config) {
+        pendingConfig = hashResult.config;
+        promptMessage.textContent = 'A shared wheel was found in the link. Load it or keep your saved wheel.';
+        prompt.hidden = false;
+      } else {
+        pendingConfig = null;
+        prompt.hidden = true;
+      }
+    }
+
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+
+    loadButton.addEventListener('click', () => {
+      if (pendingConfig) {
+        document.dispatchEvent(new CustomEvent<WheelConfig>('wheel:apply-config', { detail: pendingConfig }));
+        setStatus('Shared wheel loaded.');
+      }
+      prompt.hidden = true;
+      pendingConfig = null;
+    });
+
+    keepButton.addEventListener('click', () => {
+      prompt.hidden = true;
+      pendingConfig = null;
+      setStatus('Kept your saved wheel.');
+    });
+
+    document.addEventListener('wheel:config', (event) => {
+      if (!requestMode) return;
+      const config = (event as CustomEvent<WheelConfig>).detail;
+      const mode = requestMode;
+      requestMode = null;
+
+      if (mode === 'link') {
+        const base = window.location.href.split('#')[0];
+        const url = base + encodeConfigToHash(config);
+        output!.value = url;
+        void copyText(url).then((copied) => {
+          setStatus(copied ? 'Copied share link to clipboard.' : 'Clipboard unavailable; copy the link manually.');
+        });
+      } else {
+        const json = exportConfigToJson(config);
+        output!.value = json;
+        void copyText(json).then((copied) => {
+          setStatus(copied ? 'Copied JSON to clipboard.' : 'Clipboard unavailable; copy the text manually.');
+        });
+      }
+    });
+
+    function requestConfig(mode: 'link' | 'json'): void {
+      requestMode = mode;
+      document.dispatchEvent(new Event('wheel:request-config'));
+    }
+
+    copyButton.addEventListener('click', () => requestConfig('link'));
+    exportButton.addEventListener('click', () => requestConfig('json'));
+
+    importInput.addEventListener('change', async () => {
+      const file = importInput!.files?.[0];
+      if (!file) return;
+      if (file.size > MAX_JSON_LENGTH) {
+        setStatus('JSON file is too large.');
+        importInput!.value = '';
+        return;
+      }
+      const result = parseConfigFromJson(await file.text());
+      if (result.config) {
+        document.dispatchEvent(new CustomEvent<WheelConfig>('wheel:apply-config', { detail: result.config }));
+        setStatus('Imported wheel configuration.');
+      } else {
+        setStatus(result.warning ?? 'JSON file was unreadable.');
+      }
+      importInput!.value = '';
+    });
+  });
+</script>

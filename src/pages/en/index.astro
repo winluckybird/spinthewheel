@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Wheel from '../../components/Wheel.astro';
+import WheelShare from '../../components/WheelShare.astro';
 import { getCopy } from '../../lib/copy';
 
 const title = getCopy('en', 'home.title');
@@ -12,5 +13,8 @@ const description = getCopy('en', 'home.description');
     <h1 class="text-3xl font-bold">{title}</h1>
     <p class="mt-4 mb-8">{description}</p>
     <Wheel id="home-wheel" storageNamespace="home" />
+    <div class="mt-8">
+      <WheelShare id="home-share" />
+    </div>
   </main>
 </BaseLayout>

@@ -159,5 +159,23 @@ Charlie</textarea>
       engine.setTheme(themeSelect!.value as WheelTheme);
       saveConfig();
     });
+
+    document.addEventListener('wheel:apply-config', (event) => {
+      const config = (event as CustomEvent<WheelConfig>).detail;
+      applyStoredState(config);
+      syncOptions();
+      saveConfig();
+    });
+
+    document.addEventListener('wheel:request-config', () => {
+      document.dispatchEvent(new CustomEvent<WheelConfig>('wheel:config', {
+        detail: {
+          version: CONFIG_VERSION,
+          options: [...engine.getOptions()],
+          theme: themeSelect!.value as WheelTheme,
+          muted,
+        },
+      }));
+    });
   });
 </script>
