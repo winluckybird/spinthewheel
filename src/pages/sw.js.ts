@@ -46,10 +46,30 @@ const PRECACHE_URLS = ${JSON.stringify(precacheUrls)};
 const NAVIGATION_FALLBACK = '/en/';
 const EXCLUDED_PATHS = ['/sitemap.xml', '/robots.txt', '/sw.js'];
 
+async function preCache() {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll(PRECACHE_URLS);
+
+  const assets = new Set();
+  for (const page of PRECACHE_URLS.filter((url) => url.startsWith('/en/'))) {
+    const response = await cache.match(page);
+    if (!response) continue;
+    const html = await response.text();
+    for (const match of html.matchAll(/(?:src|href)="(\\/[^"]+)"/g)) assets.add(match[1]);
+  }
+  const cacheableAssets = [...assets].filter((url) => {
+    try {
+      return isCacheable(new URL(url, self.location.origin));
+    } catch {
+      return false;
+    }
+  });
+  if (cacheableAssets.length > 0) await cache.addAll(cacheableAssets);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+    preCache()
       .then(async () => {
         const clients = await self.clients.matchAll({ type: 'window' });
         for (const client of clients) client.postMessage({ type: 'UPDATE_AVAILABLE' });
@@ -70,25 +90,42 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isCacheable(url) {
+  if (url.origin !== self.location.origin || EXCLUDED_PATHS.includes(url.pathname)) return false;
+  const devAssetPrefixes = ['/@vite/', '/@id/', '/@fs/', '/src/', '/node_modules/.vite/'];
+  return url.pathname.startsWith('/en/')
+    || url.pathname.startsWith('/_astro/')
+    || url.pathname.startsWith('/icons/')
+    || url.pathname === '/manifest.webmanifest'
+    || devAssetPrefixes.some((prefix) => url.pathname.startsWith(prefix));
+}
+
+async function cacheResponse(request, response) {
+  if (response.ok) {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || EXCLUDED_PATHS.includes(url.pathname)) return;
+  if (!isCacheable(url)) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => cacheResponse(request, response))
+        .catch(async () => (await caches.match(request)) ?? (await caches.match(NAVIGATION_FALLBACK)) ?? Response.error()),
+    );
+    return;
+  }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
-    }),
+    caches.match(request).then((cached) => cached ?? fetch(request).then((response) => cacheResponse(request, response))),
   );
 });
 
@@ -101,7 +138,7 @@ self.addEventListener('message', (event) => {
       caches.open(CACHE_NAME).then((cache) => cache.addAll(
         data.urls.filter((url) => {
           try {
-            return new URL(url, self.location.origin).origin === self.location.origin;
+            return isCacheable(new URL(url, self.location.origin));
           } catch {
             return false;
           }

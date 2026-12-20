@@ -68,6 +68,17 @@ test('cached tool pages can spin offline after a reload and a cross-page navigat
   await context.setOffline(false);
 });
 
+test('offline navigation to an uncached route falls back to /en/', async ({ page, context }) => {
+  await page.goto('/en/');
+  await waitForServiceWorker(page);
+
+  await context.setOffline(true);
+  await page.goto('/en/not-a-page/');
+  await expect(page.locator('h1')).toHaveText('Spin the Wheel');
+
+  await context.setOffline(false);
+});
+
 test('new service worker activation clears old version caches', async ({ page, context }) => {
   await context.addInitScript(() => {
     void caches.open('spin-the-wheel-legacy-test').then((cache) =>
@@ -88,11 +99,9 @@ test('user sees an update prompt when a newer service worker is installed', asyn
   await waitForServiceWorker(page);
   await expect(page.locator('[data-pwa-update]')).toBeHidden();
 
-  await page.evaluate(() => {
-    navigator.serviceWorker.dispatchEvent(
-      new MessageEvent('message', { data: { type: 'UPDATE_AVAILABLE' } }),
-    );
-  });
+  await page.evaluate(() =>
+    navigator.serviceWorker.register('/sw.js?update-test=1', { scope: '/' }).then(() => undefined),
+  );
 
   await expect(page.locator('[data-pwa-update]')).toBeVisible();
 });
