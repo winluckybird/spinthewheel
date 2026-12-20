@@ -72,3 +72,25 @@ test('button spin reveals the winner only after the wheel stops', async ({ page 
   await expect(status).toHaveText('Choose options and spin');
   await expect(status).not.toHaveText('Choose options and spin', { timeout: 5000 });
 });
+
+test('no-repeat keeps button spin working after an attempted drag', async ({ page }) => {
+  await page.goto(NAME_WHEEL_URL);
+  await page.getByLabel('No repeat').check();
+
+  const status = page.getByRole('status');
+  const canvas = page.locator('[data-wheel-canvas] canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('wheel canvas has no bounding box');
+
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  const radius = box.width / 2;
+  await page.mouse.move(centerX, centerY - radius * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(centerX + radius * 0.6, centerY, { steps: 2 });
+  await page.mouse.up();
+
+  await expect(status).toHaveText('Choose options and spin');
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).not.toHaveText('Choose options and spin', { timeout: 5000 });
+});

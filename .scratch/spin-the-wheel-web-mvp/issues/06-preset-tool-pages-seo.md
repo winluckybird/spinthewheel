@@ -55,6 +55,10 @@
 - 工具页 `h1`、标题、描述迁入 `src/content/copy/en.json`，符合 i18n 文案层预留；`toolPath()` 统一路由规则，避免路径重复。
 - TDD：先以 14 个 Playwright 用例确认 RED（新路由 404、canonical/sitemap/robots/内链缺失），再实现转 GREEN；Vitest 仍只沿用既有引擎契约，未新增测试接缝。
 - 已验证：`npm run typecheck`、`npm test`（8 passed）、`npm run build`、`npm run check:licenses`、`npm run e2e`（37 passed）全绿；lints 0 errors / 0 warnings；无新增依赖。
-- `code-review`（固定点 `af7758c`）发现并已修复：工具页文案未进入 JSON 文案层、标题公式与路由规则重复、canonical 可选与实际必填不一致。判断保留：测试夹具镜像元数据作为独立期望值；站点 origin 在配置、端点、测试中分别表达；根路径重定向为既有配置，非本票新增。
+- `code-review`（固定点 `af7758c`）发现并已修复：工具页文案未进入 JSON 文案层、标题公式与路由规则重复、canonical 可选与实际必填不一致。判断保留：测试夹具镜像元数据作为独立期望值；根路径重定向为既有配置，非本票新增。站点 origin 原以 `import.meta.env.SITE` 表达，放行前已统一改为端点从 `Astro.site` 派生。
 - CI：run #14（`64ae103`）因 CI 未生成 `.astro/types.d.ts` 导致 `import.meta.env` 类型错误；新增 `src/types/env.d.ts` 后 run #15（`09d5116`）**Quality checks success**。提交：`99aa8ad`、`64ae103`、`09d5116`。
-- 本票状态已更新为 resolved；按约定停止，等待下一轮确认。
+- 放行前复核补强：`sitemap.xml.ts` 与 `robots.txt.ts` 改为从 `Astro.site` 派生 URL，删除仅为 `import.meta.env` 添加的 `src/types/env.d.ts`；`dist/sitemap.xml`、`dist/robots.txt` 与页面 canonical/og:url 抽检均为同一 origin 与 `/en/slug/` 规则。根路径 `/` 由既有静态 meta refresh 重定向，带 `noindex` 且 canonical 指向 `/en/`，未进入 sitemap，无冲突。
+- SEO 正文：9 个工具页各补 `intro` 与 `useCases` 两段独立静态文案并写入 `en.json`，Playwright 断言可见且唯一；Vitest 新增 `tests/unit/presets.test.ts` 遍历 `toolPresets` 校验五个文案字段非空，兜底 `as CopyKey`。Spec/票面只要求 Open Graph 元数据，未要求 `og:image` 或 Twitter Card，记录为后续票项，不属于 06 漏项。
+- 交互回归：新增 Playwright 用例验证不重复模式下尝试拖拽后按钮旋转仍正常；headless 下拖拽惯性仍不作稳定性断言。
+- 全量复验：`typecheck`（含模拟 CI 无 `.astro/types.d.ts` 环境）、Vitest 9 passed、Playwright 39 passed、`build`、`check:licenses` 全绿，lints 0。
+- 本票状态保持 resolved；放行复核完成后推送收尾提交，等待下一轮确认。

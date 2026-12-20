@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro';
 
-export const GET: APIRoute = () => {
-  const sitemap = new URL('/sitemap.xml', import.meta.env.SITE).toString();
+export const GET: APIRoute = ({ site }) => {
+  if (!site) throw new Error('Astro.site is not configured');
+
+  const sitemap = new URL('/sitemap.xml', site).toString();
   const body = `User-agent: *\nAllow: /\nSitemap: ${sitemap}\n`;
 
   return new Response(body, {

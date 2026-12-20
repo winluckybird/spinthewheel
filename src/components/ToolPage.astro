@@ -17,6 +17,14 @@ const canonical = new URL(path, Astro.site).toString();
   <main class="mx-auto max-w-5xl p-8">
     <h1 class="text-3xl font-bold">{preset.h1}</h1>
     <p class="mt-4 mb-8">{preset.description}</p>
+
+    <section class="mb-8 max-w-3xl space-y-3">
+      <h2 class="text-xl font-semibold">How this wheel helps</h2>
+      <p>{preset.intro}</p>
+      <h2 class="text-xl font-semibold">Classroom ideas</h2>
+      <p>{preset.useCases}</p>
+    </section>
+
     <Wheel
       id={preset.id}
       storageNamespace={preset.id}

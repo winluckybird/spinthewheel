@@ -66,6 +66,45 @@ const TOOL_PAGES: ExpectedToolPage[] = [
   },
 ];
 
+const STATIC_COPY: Record<string, { intro: string; useCases: string }> = {
+  'name-wheel': {
+    intro: 'Enter a class list once, spin to pick a student, and use no-repeat mode until every name has been called.',
+    useCases: 'Use it for oral practice, classroom jobs, quick quizzes, and fair turn-taking.',
+  },
+  'yes-no-wheel': {
+    intro: 'A two-option wheel for fast decisions when either answer is acceptable.',
+    useCases: 'Use it for brain breaks, choosing a reader, or settling small classroom debates.',
+  },
+  'number-wheel-1-10': {
+    intro: 'Pick a small random number from one to ten with a single spin.',
+    useCases: 'Use it for math drills, page numbers, group counts, and short review rounds.',
+  },
+  'number-wheel-1-100': {
+    intro: 'Pick from one hundred numbers when you need a wider range than a ten-sided wheel.',
+    useCases: 'Use it for percentages, large-number practice, scoring games, and challenge rounds.',
+  },
+  'letter-wheel': {
+    intro: 'Spin the alphabet to draw a letter for phonics and spelling practice.',
+    useCases: 'Use it for initial sounds, word hunts, alphabet review, and literacy games.',
+  },
+  'country-wheel': {
+    intro: 'Spin through a curated list of countries for geography and language activities.',
+    useCases: 'Use it for map practice, capital questions, cultural comparisons, and travel games.',
+  },
+  'animal-wheel': {
+    intro: 'Pick an animal from a familiar list to spark short classroom activities.',
+    useCases: 'Use it for story prompts, vocabulary practice, movement games, and science warm-ups.',
+  },
+  'color-wheel': {
+    intro: 'Choose a color at random for art, games, and quick grouping tasks.',
+    useCases: 'Use it for color naming, team assignment, craft prompts, and visual cues.',
+  },
+  'classroom-wheel': {
+    intro: 'Run a shared classroom wheel for rewards, tasks, questions, and routines.',
+    useCases: 'Use it for daily incentives, group work, reading rotations, brain breaks, and clean-up.',
+  },
+};
+
 for (const pageInfo of TOOL_PAGES) {
   test(`${pageInfo.slug} renders a unique static tool page`, async ({ page }) => {
     const path = `/en/${pageInfo.slug}/`;
@@ -79,6 +118,8 @@ for (const pageInfo of TOOL_PAGES) {
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', pageInfo.description);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${SITE}${path}`);
+    await expect(page.getByText(STATIC_COPY[pageInfo.slug].intro)).toBeVisible();
+    await expect(page.getByText(STATIC_COPY[pageInfo.slug].useCases)).toBeVisible();
     await expect(page.getByLabel('Options (one per line)')).toContainText(pageInfo.firstOption);
 
     const status = page.getByRole('status');
@@ -153,4 +194,12 @@ test('tool page metadata is unique', async ({ page }) => {
 
   expect(new Set(titles).size).toBe(TOOL_PAGES.length);
   expect(new Set(descriptions).size).toBe(TOOL_PAGES.length);
+});
+
+test('tool page static body copy is unique', () => {
+  const intros = Object.values(STATIC_COPY).map((copy) => copy.intro);
+  const useCases = Object.values(STATIC_COPY).map((copy) => copy.useCases);
+
+  expect(new Set(intros).size).toBe(TOOL_PAGES.length);
+  expect(new Set(useCases).size).toBe(TOOL_PAGES.length);
 });

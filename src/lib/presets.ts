@@ -20,6 +20,8 @@ export interface ToolPreset extends WheelPreset {
   h1: string;
   title: string;
   description: string;
+  intro: string;
+  useCases: string;
   allowNoRepeat?: boolean;
   allowRemoveWinner?: boolean;
 }
@@ -28,12 +30,16 @@ export function toolPath(id: string): string {
   return `/en/${id}/`;
 }
 
-function toolCopy(id: string): Pick<ToolPreset, 'h1' | 'title' | 'description'> {
+function toolCopy(id: string): Pick<ToolPreset, 'h1' | 'title' | 'description' | 'intro' | 'useCases'> {
   const h1 = getCopy('en', `tools.${id}.h1` as CopyKey);
   const description = getCopy('en', `tools.${id}.description` as CopyKey);
+  const intro = getCopy('en', `tools.${id}.intro` as CopyKey);
+  const useCases = getCopy('en', `tools.${id}.useCases` as CopyKey);
   return {
     h1,
     description,
+    intro,
+    useCases,
     title: `${h1}${getCopy('en', 'tools.titleSuffix')}`,
   };
 }
