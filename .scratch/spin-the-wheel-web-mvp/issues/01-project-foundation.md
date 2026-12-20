@@ -1,6 +1,6 @@
 # 01: Project Foundation
 
-**Status:** claimed
+**Status:** resolved
 **Mode:** HITL
 **Blocked by:** None (can start immediately)
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -60,4 +60,4 @@
 - 许可证策略：强 copyleft（GPL/AGPL/SSPL/Commons Clause）与缺失 license 阻断；LGPL 仅告警。当前 `@img/sharp-*` 传递依赖为 LGPL-3.0-or-later，已输出待复核清单。
 - 未完成：HITL 人工检查点——仓库无 git remote，未 `git init`/commit/推送，未验证 GitHub Actions 实际运行。`Status` 保持 `claimed`，待人工提供 remote 并授权后再改为 `resolved`。
 - `code-review` 未执行：该 skill 需要固定点与 git diff，当前无 git 仓库。
-- 已 `git init -b main`、添加 `origin https://github.com/winluckybird/spinthewheel`，提交 `4206d04 chore: implement project foundation` 并推送到 `main`。仓库 Actions 已自动触发 `Quality checks #1`（commit `4206d04`）；截至最近一次查看仍为 in progress，尚未确认最终状态。
+- 已 `git init -b main`、添加 `origin https://github.com/winluckybird/spinthewheel`，提交 `4206d04 chore: implement project foundation` 并推送到 `main`。仓库 Actions 已自动触发 `Quality checks #1`（commit `4206d04`）并最终为 **Success**；随后 `f33b5bc` 的 `Quality checks #2` 也为 **Success**。两个 run 均仅有 Node.js 20 actions 版本警告，不构成失败。票已 resolved。
