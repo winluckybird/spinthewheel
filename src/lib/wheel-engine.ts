@@ -54,7 +54,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   let destroyed = false;
   let pendingProgrammaticSpin = false;
   let noRepeat = false;
-  let drawn = new Set<number>();
+  let drawnIndices = new Set<number>();
 
   let wheel: Wheel | null = null;
   if (config.container) {
@@ -84,12 +84,16 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     for (const listener of listeners) listener(result);
   }
 
+  function syncWheelItems(): void {
+    if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
+  }
+
   function pickIndex(): number {
     if (options.length === 0) throw new Error('Cannot spin without options');
 
-    let candidates = options.map((_, index) => index).filter((index) => !drawn.has(index));
+    let candidates = options.map((_, index) => index).filter((index) => !drawnIndices.has(index));
     if (candidates.length === 0) {
-      drawn.clear();
+      drawnIndices.clear();
       candidates = options.map((_, index) => index);
     }
 
@@ -105,12 +109,12 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       cumulative += weights[position];
       if (value < cumulative) {
         const index = candidates[position];
-        if (noRepeat) drawn.add(index);
+        if (noRepeat) drawnIndices.add(index);
         return index;
       }
     }
     const index = candidates[candidates.length - 1];
-    if (noRepeat) drawn.add(index);
+    if (noRepeat) drawnIndices.add(index);
     return index;
   }
 
@@ -118,8 +122,8 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     setOptions(nextOptions): void {
       assertActive();
       options = [...nextOptions];
-      drawn.clear();
-      if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
+      drawnIndices.clear();
+      syncWheelItems();
     },
 
     getOptions(): readonly WheelOption[] {
@@ -130,7 +134,8 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     setNoRepeat(enabled): void {
       assertActive();
       noRepeat = enabled;
-      drawn.clear();
+      drawnIndices.clear();
+      if (wheel) wheel.isInteractive = !enabled;
     },
 
     removeOption(index): void {
@@ -139,13 +144,13 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
 
       options.splice(index, 1);
       const nextDrawn = new Set<number>();
-      for (const drawnIndex of drawn) {
+      for (const drawnIndex of drawnIndices) {
         if (drawnIndex === index) continue;
         nextDrawn.add(drawnIndex > index ? drawnIndex - 1 : drawnIndex);
       }
-      drawn = nextDrawn;
+      drawnIndices = nextDrawn;
 
-      if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
+      syncWheelItems();
     },
 
     spin(): SpinResult {

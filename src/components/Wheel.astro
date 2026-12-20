@@ -152,10 +152,14 @@ const initialOptionsText = optionsToText(initialOptions);
       engine.setTheme(config.theme);
     }
 
-    function applyOptions(): void {
-      syncOptions();
+    function resetSelection(): void {
       output.textContent = PROMPT;
       lastResultIndex = null;
+    }
+
+    function applyOptions(): void {
+      syncOptions();
+      resetSelection();
       saveConfig();
     }
 
@@ -173,7 +177,7 @@ const initialOptionsText = optionsToText(initialOptions);
 
     spinButton.addEventListener('click', () => {
       if (engine.getOptions().length === 0) {
-        output.textContent = PROMPT;
+        resetSelection();
         return;
       }
       engine.spin();
@@ -181,16 +185,14 @@ const initialOptionsText = optionsToText(initialOptions);
 
     noRepeatInput?.addEventListener('change', () => {
       engine.setNoRepeat(noRepeatInput.checked);
-      output.textContent = PROMPT;
-      lastResultIndex = null;
+      resetSelection();
     });
 
     removeWinnerButton?.addEventListener('click', () => {
       if (lastResultIndex === null) return;
       engine.removeOption(lastResultIndex);
       optionsInput!.value = optionsToText(engine.getOptions());
-      output.textContent = PROMPT;
-      lastResultIndex = null;
+      resetSelection();
       saveConfig();
     });
 
