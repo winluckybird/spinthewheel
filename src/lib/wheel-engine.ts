@@ -1,9 +1,11 @@
+import { Wheel } from 'spin-wheel';
+
 export type RandomSource = () => number;
+export type WheelTheme = 'light' | 'dark';
 
 export interface WheelOption {
   label: string;
   weight?: number;
-  value?: unknown;
 }
 
 export interface SpinResult {
@@ -18,18 +20,65 @@ export interface WheelEngine {
   getOptions(): readonly WheelOption[];
   spin(): SpinResult;
   subscribe(listener: ResultListener): () => void;
+  setTheme(theme: WheelTheme): void;
   destroy(): void;
 }
 
 export interface WheelEngineConfig {
   random?: RandomSource;
+  container?: HTMLElement;
+  theme?: WheelTheme;
+}
+
+const THEMES: Record<WheelTheme, { backgrounds: string[]; labels: string[] }> = {
+  light: { backgrounds: ['#ffffff', '#e2e8f0'], labels: ['#0f172a'] },
+  dark: { backgrounds: ['#0f172a', '#1e293b'], labels: ['#f8fafc'] },
+};
+
+function secureRandom(): number {
+  const cryptoObject = globalThis.crypto;
+  if (cryptoObject && typeof cryptoObject.getRandomValues === 'function') {
+    const values = new Uint32Array(1);
+    cryptoObject.getRandomValues(values);
+    return values[0] / 0x100000000;
+  }
+  return Math.random();
 }
 
 export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
-  const random = config.random ?? Math.random;
+  const random = config.random ?? secureRandom;
   let options: WheelOption[] = [];
   const listeners = new Set<ResultListener>();
   let destroyed = false;
+  let pendingProgrammaticSpin = false;
+
+  let wheel: Wheel | null = null;
+  if (config.container) {
+    wheel = new Wheel(config.container, {
+      items: [],
+      isInteractive: true,
+      pointerAngle: 0,
+      itemBackgroundColors: THEMES[config.theme ?? 'light'].backgrounds,
+      itemLabelColors: THEMES[config.theme ?? 'light'].labels,
+    });
+    wheel.onRest = () => {
+      if (!wheel || pendingProgrammaticSpin) {
+        pendingProgrammaticSpin = false;
+        return;
+      }
+      const index = wheel.getCurrentIndex();
+      const option = options[index];
+      if (option) emit({ index, option });
+    };
+  }
+
+  function assertActive(): void {
+    if (destroyed) throw new Error('Wheel engine has been destroyed');
+  }
+
+  function emit(result: SpinResult): void {
+    for (const listener of listeners) listener(result);
+  }
 
   function pickIndex(): number {
     if (options.length === 0) throw new Error('Cannot spin without options');
@@ -49,14 +98,11 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     return weights.length - 1;
   }
 
-  function assertActive(): void {
-    if (destroyed) throw new Error('Wheel engine has been destroyed');
-  }
-
   return {
     setOptions(nextOptions): void {
       assertActive();
       options = [...nextOptions];
+      if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
     },
 
     getOptions(): readonly WheelOption[] {
@@ -68,7 +114,11 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       assertActive();
       const index = pickIndex();
       const result: SpinResult = { index, option: options[index] };
-      for (const listener of listeners) listener(result);
+      emit(result);
+      if (wheel) {
+        pendingProgrammaticSpin = true;
+        wheel.spinToItem(index, 900, true, 2, 1);
+      }
       return result;
     },
 
@@ -78,9 +128,18 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       return () => listeners.delete(listener);
     },
 
+    setTheme(theme): void {
+      assertActive();
+      if (!wheel) return;
+      wheel.itemBackgroundColors = THEMES[theme].backgrounds;
+      wheel.itemLabelColors = THEMES[theme].labels;
+    },
+
     destroy(): void {
       listeners.clear();
       options = [];
+      wheel?.remove();
+      wheel = null;
       destroyed = true;
     },
   };

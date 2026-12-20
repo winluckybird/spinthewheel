@@ -55,3 +55,6 @@
 - 实现包含共享 `Wheel` 组件：批量粘贴/应用/清空、旋转与结果展示、Web Audio 短音与静音开关、明暗主题、可访问标签与 `aria-live` 结果。
 - 已验证：`npm run typecheck`、`npm test`（5 passed）、`npm run e2e`（4 passed）、`npm run build`、`npm run check:licenses` 全绿；lints 0 errors / 0 warnings。
 - 票已 resolved。
+- `code-review`（固定点 `76df0a3`）发现并已修复：生产随机源改为 `crypto.getRandomValues`（不可用时回退 `Math.random`）；第三方 `spin-wheel` 的实例化与属性操作全部收进 `WheelEngine`，页面不再直接依赖其 API；拖拽结束通过 `onRest` 发布结果；新增 `label|weight` 权重输入入口；Playwright 补主题切换与键盘旋转；移除未使用的 `WheelOption.value`。
+- 审查中的判断性提醒：`subscribe`/`destroy` 虽被 Standards 代理视为 speculative，但票面明确要求“订阅结果回调、销毁实例”，保留。`PROMPT` 在静态 HTML 与脚本中各出现一次，前者服务于禁用 JavaScript 的可见性验收，保留。
+- 修复后复验：typecheck、Vitest（5 passed）、Playwright（5 passed）、build、lint 全绿。

@@ -25,6 +25,7 @@ const { id = 'wheel' } = Astro.props;
       >Alice
 Bob
 Charlie</textarea>
+      <p class="mt-1 text-xs text-slate-500">Use <code>label|weight</code> to set a weight (default 1).</p>
     </div>
 
     <div class="flex flex-wrap gap-2">
@@ -47,13 +48,8 @@ Charlie</textarea>
 </section>
 
 <script>
-  import { Wheel } from 'spin-wheel';
-  import { createWheelEngine } from '../lib/wheel-engine';
+  import { createWheelEngine, type WheelTheme } from '../lib/wheel-engine';
 
-  const LIGHT_BACKGROUNDS = ['#ffffff', '#e2e8f0'];
-  const LIGHT_LABELS = ['#0f172a'];
-  const DARK_BACKGROUNDS = ['#0f172a', '#1e293b'];
-  const DARK_LABELS = ['#f8fafc'];
   const PROMPT = 'Choose options and spin';
 
   document.querySelectorAll<HTMLElement>('[data-wheel-root]').forEach((root) => {
@@ -70,32 +66,10 @@ Charlie</textarea>
       return;
     }
 
-    const engine = createWheelEngine();
-    const wheel = new Wheel(canvas, {
-      items: [],
-      isInteractive: true,
-      pointerAngle: 0,
-      itemBackgroundColors: LIGHT_BACKGROUNDS,
-      itemLabelColors: LIGHT_LABELS,
-    });
-
+    const output = result;
+    const engine = createWheelEngine({ container: canvas, theme: 'light' });
     let muted = false;
     let audioContext: AudioContext | null = null;
-
-    function readOptions() {
-      return optionsInput!.value
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-        .map((label) => ({ label }));
-    }
-
-    function applyOptions(): void {
-      const options = readOptions();
-      engine.setOptions(options);
-      wheel.items = options.map((option) => ({ label: option.label }));
-      result!.textContent = PROMPT;
-    }
 
     function playSound(): void {
       if (muted || !window.AudioContext) return;
@@ -111,6 +85,28 @@ Charlie</textarea>
       oscillator.stop(audioContext.currentTime + 0.12);
     }
 
+    engine.subscribe((spinResult) => {
+      output.textContent = spinResult.option.label;
+      playSound();
+    });
+
+    function readOptions() {
+      return optionsInput!.value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
+        .map((line) => {
+          const [label, rawWeight] = line.split('|').map((part) => part.trim());
+          const weight = rawWeight ? Number(rawWeight) : undefined;
+          return weight !== undefined && Number.isFinite(weight) && weight > 0 ? { label, weight } : { label };
+        });
+    }
+
+    function applyOptions(): void {
+      engine.setOptions(readOptions());
+      output.textContent = PROMPT;
+    }
+
     applyButton.addEventListener('click', applyOptions);
 
     clearButton.addEventListener('click', () => {
@@ -120,13 +116,10 @@ Charlie</textarea>
 
     spinButton.addEventListener('click', () => {
       if (engine.getOptions().length === 0) {
-        result!.textContent = PROMPT;
+        output.textContent = PROMPT;
         return;
       }
-      const spinResult = engine.spin();
-      result!.textContent = spinResult.option.label;
-      playSound();
-      wheel.spinToItem(spinResult.index, 900, true, 2, 1);
+      engine.spin();
     });
 
     muteButton.addEventListener('click', () => {
@@ -135,9 +128,7 @@ Charlie</textarea>
     });
 
     themeSelect.addEventListener('change', () => {
-      const dark = themeSelect!.value === 'dark';
-      wheel.itemBackgroundColors = dark ? DARK_BACKGROUNDS : LIGHT_BACKGROUNDS;
-      wheel.itemLabelColors = dark ? DARK_LABELS : LIGHT_LABELS;
+      engine.setTheme(themeSelect!.value as WheelTheme);
     });
 
     applyOptions();
