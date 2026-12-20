@@ -1,12 +1,13 @@
 ---
 interface Props {
   id?: string;
+  wheelNamespace: string;
 }
 
-const { id = 'wheel-share' } = Astro.props;
+const { id = 'wheel-share', wheelNamespace } = Astro.props;
 ---
 
-<section data-share-root class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
+<section data-share-root data-wheel-target-namespace={wheelNamespace} class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
   <div data-share-prompt hidden class="rounded border border-amber-300 bg-amber-50 p-3">
     <p data-share-prompt-message class="text-sm"></p>
     <div class="mt-2 flex flex-wrap gap-2">
@@ -43,7 +44,13 @@ const { id = 'wheel-share' } = Astro.props;
     parseConfigFromJson,
   } from '../lib/wheel-share';
 
+  type ShareMode = 'link' | 'json';
+  type ApplyDetail = { namespace: string; config: WheelConfig };
+  type RequestDetail = { namespace: string; mode: ShareMode };
+  type ConfigResponseDetail = RequestDetail & { config: WheelConfig };
+
   document.querySelectorAll<HTMLElement>('[data-share-root]').forEach((root) => {
+    const namespace = root.dataset.wheelTargetNamespace;
     const prompt = root.querySelector<HTMLElement>('[data-share-prompt]');
     const promptMessage = root.querySelector<HTMLElement>('[data-share-prompt-message]');
     const loadButton = root.querySelector<HTMLButtonElement>('[data-share-load]');
@@ -55,6 +62,7 @@ const { id = 'wheel-share' } = Astro.props;
     const status = root.querySelector<HTMLElement>('[data-share-status]');
 
     if (
+      !namespace ||
       !prompt ||
       !promptMessage ||
       !loadButton ||
@@ -69,7 +77,6 @@ const { id = 'wheel-share' } = Astro.props;
     }
 
     let pendingConfig: WheelConfig | null = null;
-    let requestMode: 'link' | 'json' | null = null;
 
     function setStatus(message: string): void {
       status!.textContent = message;
@@ -83,8 +90,8 @@ const { id = 'wheel-share' } = Astro.props;
         prompt.hidden = true;
         return;
       }
-      if (hashResult.config) {
-        pendingConfig = hashResult.config;
+      if (hashResult.value) {
+        pendingConfig = hashResult.value;
         promptMessage.textContent = 'A shared wheel was found in the link. Load it or keep your saved wheel.';
         prompt.hidden = false;
       } else {
@@ -93,12 +100,23 @@ const { id = 'wheel-share' } = Astro.props;
       }
     }
 
+    function emitText(text: string, copiedMessage: string, manualMessage: string): void {
+      output!.value = text;
+      void copyText(text).then((copied) => setStatus(copied ? copiedMessage : manualMessage));
+    }
+
+    function requestConfig(mode: ShareMode): void {
+      document.dispatchEvent(new CustomEvent<RequestDetail>('wheel:request-config', { detail: { namespace, mode } }));
+    }
+
     handleHash();
     window.addEventListener('hashchange', handleHash);
 
     loadButton.addEventListener('click', () => {
       if (pendingConfig) {
-        document.dispatchEvent(new CustomEvent<WheelConfig>('wheel:apply-config', { detail: pendingConfig }));
+        document.dispatchEvent(
+          new CustomEvent<ApplyDetail>('wheel:apply-config', { detail: { namespace, config: pendingConfig } }),
+        );
         setStatus('Shared wheel loaded.');
       }
       prompt.hidden = true;
@@ -112,31 +130,24 @@ const { id = 'wheel-share' } = Astro.props;
     });
 
     document.addEventListener('wheel:config', (event) => {
-      if (!requestMode) return;
-      const config = (event as CustomEvent<WheelConfig>).detail;
-      const mode = requestMode;
-      requestMode = null;
+      const detail = (event as CustomEvent<ConfigResponseDetail>).detail;
+      if (detail.namespace !== namespace) return;
 
-      if (mode === 'link') {
+      if (detail.mode === 'link') {
         const base = window.location.href.split('#')[0];
-        const url = base + encodeConfigToHash(config);
-        output!.value = url;
-        void copyText(url).then((copied) => {
-          setStatus(copied ? 'Copied share link to clipboard.' : 'Clipboard unavailable; copy the link manually.');
-        });
+        emitText(
+          base + encodeConfigToHash(detail.config),
+          'Copied share link to clipboard.',
+          'Clipboard unavailable; copy the link manually.',
+        );
       } else {
-        const json = exportConfigToJson(config);
-        output!.value = json;
-        void copyText(json).then((copied) => {
-          setStatus(copied ? 'Copied JSON to clipboard.' : 'Clipboard unavailable; copy the text manually.');
-        });
+        emitText(
+          exportConfigToJson(detail.config),
+          'Copied JSON to clipboard.',
+          'Clipboard unavailable; copy the text manually.',
+        );
       }
     });
-
-    function requestConfig(mode: 'link' | 'json'): void {
-      requestMode = mode;
-      document.dispatchEvent(new Event('wheel:request-config'));
-    }
 
     copyButton.addEventListener('click', () => requestConfig('link'));
     exportButton.addEventListener('click', () => requestConfig('json'));
@@ -150,8 +161,10 @@ const { id = 'wheel-share' } = Astro.props;
         return;
       }
       const result = parseConfigFromJson(await file.text());
-      if (result.config) {
-        document.dispatchEvent(new CustomEvent<WheelConfig>('wheel:apply-config', { detail: result.config }));
+      if (result.value) {
+        document.dispatchEvent(
+          new CustomEvent<ApplyDetail>('wheel:apply-config', { detail: { namespace, config: result.value } }),
+        );
         setStatus('Imported wheel configuration.');
       } else {
         setStatus(result.warning ?? 'JSON file was unreadable.');

@@ -28,21 +28,29 @@ export function encodeConfigToHash(config: WheelConfig): string {
   return `${HASH_PREFIX}${bytesToBase64Url(bytes)}`;
 }
 
+function parseJsonConfig(text: string, invalidWarning: string): ConfigParseResult {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parseWheelConfig(parsed);
+  } catch {
+    return { value: null, warning: invalidWarning };
+  }
+}
+
 export function decodeConfigFromHash(hash: string): ConfigParseResult {
-  if (!hash) return { config: null };
-  if (hash.length > MAX_HASH_LENGTH) return { config: null, warning: TOO_LONG_LINK };
-  if (!hash.startsWith(HASH_PREFIX)) return { config: null };
+  if (!hash) return { value: null };
+  if (hash.length > MAX_HASH_LENGTH) return { value: null, warning: TOO_LONG_LINK };
+  if (!hash.startsWith(HASH_PREFIX)) return { value: null };
 
   const payload = hash.slice(HASH_PREFIX.length);
-  if (!/^[A-Za-z0-9_-]+$/.test(payload)) return { config: null, warning: INVALID_LINK };
+  if (!/^[A-Za-z0-9_-]+$/.test(payload)) return { value: null, warning: INVALID_LINK };
 
   try {
     const bytes = base64UrlToBytes(payload);
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    const parsed: unknown = JSON.parse(text);
-    return parseWheelConfig(parsed);
+    return parseJsonConfig(text, INVALID_LINK);
   } catch {
-    return { config: null, warning: INVALID_LINK };
+    return { value: null, warning: INVALID_LINK };
   }
 }
 
@@ -51,13 +59,8 @@ export function exportConfigToJson(config: WheelConfig): string {
 }
 
 export function parseConfigFromJson(text: string): ConfigParseResult {
-  if (text.length > MAX_JSON_LENGTH) return { config: null, warning: TOO_LARGE_FILE };
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parseWheelConfig(parsed);
-  } catch {
-    return { config: null, warning: INVALID_JSON };
-  }
+  if (text.length > MAX_JSON_LENGTH) return { value: null, warning: TOO_LARGE_FILE };
+  return parseJsonConfig(text, INVALID_JSON);
 }
 
 export async function copyText(text: string): Promise<boolean> {

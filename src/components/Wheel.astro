@@ -101,14 +101,17 @@ Charlie</textarea>
       playSound();
     });
 
-    function saveConfig(): void {
-      const saved = storage.save({
+    function currentConfig(): WheelConfig {
+      return {
         version: CONFIG_VERSION,
         options: [...engine.getOptions()],
         theme: themeSelect!.value as WheelTheme,
         muted,
-      });
-      report(saved.warning);
+      };
+    }
+
+    function saveConfig(): void {
+      report(storage.save(currentConfig()).warning);
     }
 
     function syncOptions(): void {
@@ -161,21 +164,18 @@ Charlie</textarea>
     });
 
     document.addEventListener('wheel:apply-config', (event) => {
-      const config = (event as CustomEvent<WheelConfig>).detail;
-      applyStoredState(config);
-      syncOptions();
+      const detail = (event as CustomEvent<{ namespace: string; config: WheelConfig }>).detail;
+      if (detail.namespace !== namespace) return;
+      applyStoredState(detail.config);
       saveConfig();
     });
 
-    document.addEventListener('wheel:request-config', () => {
-      document.dispatchEvent(new CustomEvent<WheelConfig>('wheel:config', {
-        detail: {
-          version: CONFIG_VERSION,
-          options: [...engine.getOptions()],
-          theme: themeSelect!.value as WheelTheme,
-          muted,
-        },
-      }));
+    document.addEventListener('wheel:request-config', (event) => {
+      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' }>).detail;
+      if (detail.namespace !== namespace) return;
+      document.dispatchEvent(
+        new CustomEvent('wheel:config', { detail: { ...detail, config: currentConfig() } }),
+      );
     });
   });
 </script>
