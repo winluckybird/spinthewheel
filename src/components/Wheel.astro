@@ -1,14 +1,13 @@
 ---
 interface Props {
   id?: string;
-  storageNamespace?: string;
+  storageNamespace: string;
 }
 
 const { id = 'wheel', storageNamespace } = Astro.props;
-const namespace = storageNamespace ?? (id.replace(/-wheel$/, '') || id);
 ---
 
-<section data-wheel-root={id} data-wheel-storage-namespace={namespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+<section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
   <div
     data-wheel-canvas
     class="aspect-square w-full rounded-lg border border-slate-200 bg-white"
@@ -52,7 +51,7 @@ Charlie</textarea>
 
 <script>
   import { createWheelEngine, type WheelTheme } from '../lib/wheel-engine';
-  import { createWheelStorage, parseOptionsText, optionsToText } from '../lib/wheel-storage';
+  import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
 
   const PROMPT = 'Choose options and spin';
 
@@ -67,13 +66,13 @@ Charlie</textarea>
     const result = root.querySelector<HTMLElement>('[data-wheel-result]');
     const storageStatus = root.querySelector<HTMLElement>('[data-wheel-storage-status]');
 
-    if (!optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
+    const namespace = root.dataset.wheelStorageNamespace;
+    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
       return;
     }
 
     const output = result;
     const status = storageStatus;
-    const namespace = root.dataset.wheelStorageNamespace ?? 'home';
     const storage = createWheelStorage(namespace);
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
     let muted = false;
@@ -104,7 +103,7 @@ Charlie</textarea>
 
     function saveConfig(): void {
       const saved = storage.save({
-        version: 1,
+        version: CONFIG_VERSION,
         options: [...engine.getOptions()],
         theme: themeSelect!.value as WheelTheme,
         muted,
@@ -116,6 +115,14 @@ Charlie</textarea>
       engine.setOptions(parseOptionsText(optionsInput!.value));
     }
 
+    function applyStoredState(config: WheelConfig): void {
+      optionsInput!.value = optionsToText(config.options);
+      themeSelect!.value = config.theme;
+      muted = config.muted;
+      muteButton!.setAttribute('aria-pressed', String(muted));
+      engine.setTheme(config.theme);
+    }
+
     function applyOptions(): void {
       syncOptions();
       output.textContent = PROMPT;
@@ -124,13 +131,7 @@ Charlie</textarea>
 
     const loaded = storage.load();
     report(loaded.warning);
-    if (loaded.value) {
-      optionsInput.value = optionsToText(loaded.value.options);
-      themeSelect.value = loaded.value.theme;
-      muted = loaded.value.muted;
-      muteButton.setAttribute('aria-pressed', String(muted));
-      engine.setTheme(loaded.value.theme);
-    }
+    if (loaded.value) applyStoredState(loaded.value);
     syncOptions();
 
     applyButton.addEventListener('click', applyOptions);

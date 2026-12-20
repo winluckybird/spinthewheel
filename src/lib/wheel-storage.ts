@@ -12,12 +12,14 @@ export interface StorageResult<T> {
   warning?: string;
 }
 
-const VERSION = 1;
-const UNREADABLE = 'Saved wheel data was unreadable; starting fresh.';
-const UNAVAILABLE = 'Could not save locally; wheel still works.';
+export const CONFIG_VERSION = 1;
 
-export function storageKey(namespace: string): string {
-  return `spin-the-wheel:v${VERSION}:${namespace}`;
+const UNREADABLE = 'Saved wheel data was unreadable; starting fresh.';
+const OLD_VERSION = 'Saved wheel data uses an unsupported version; starting fresh.';
+const UNAVAILABLE = 'Local storage unavailable; could not save or load. Wheel still works.';
+
+function keyFor(namespace: string): string {
+  return `spin-the-wheel:${namespace}`;
 }
 
 export function parseOptionsText(text: string): WheelOption[] {
@@ -41,49 +43,61 @@ export function optionsToText(options: WheelOption[]): string {
 function isValidConfig(value: unknown): value is WheelConfig {
   if (!value || typeof value !== 'object') return false;
   const config = value as Partial<WheelConfig>;
-  if (config.version !== VERSION) return false;
+  if (config.version !== CONFIG_VERSION) return false;
   if (!Array.isArray(config.options)) return false;
-  if (config.options.some((option) => !option || typeof option.label !== 'string')) return false;
+  if (
+    config.options.some(
+      (option) =>
+        !option ||
+        typeof option.label !== 'string' ||
+        option.label.length === 0 ||
+        (option.weight !== undefined && (!Number.isFinite(option.weight) || option.weight <= 0)),
+    )
+  ) {
+    return false;
+  }
   if (config.theme !== 'light' && config.theme !== 'dark') return false;
   if (typeof config.muted !== 'boolean') return false;
   return true;
 }
 
-export function createWheelStorage(namespace: string) {
-  const key = storageKey(namespace);
-
-  function getStore(): Storage | null {
-    try {
-      return globalThis.localStorage ?? null;
-    } catch {
-      return null;
-    }
+function withStore<T>(operation: (store: Storage) => StorageResult<T>, unavailableWarning: string): StorageResult<T> {
+  let store: Storage | null;
+  try {
+    store = globalThis.localStorage ?? null;
+  } catch {
+    return { value: null, warning: unavailableWarning };
   }
+  if (!store) return { value: null, warning: unavailableWarning };
+  try {
+    return operation(store);
+  } catch {
+    return { value: null, warning: unavailableWarning };
+  }
+}
+
+export function createWheelStorage(namespace: string) {
+  const key = keyFor(namespace);
 
   return {
     load(): StorageResult<WheelConfig> {
-      const store = getStore();
-      if (!store) return { value: null, warning: UNAVAILABLE };
-      try {
+      return withStore<WheelConfig>((store) => {
         const raw = store.getItem(key);
         if (!raw) return { value: null };
         const parsed: unknown = JSON.parse(raw);
-        if (!isValidConfig(parsed)) return { value: null, warning: UNREADABLE };
+        if (!isValidConfig(parsed)) {
+          const version = (parsed as { version?: unknown } | null)?.version;
+          return { value: null, warning: version === undefined || version === CONFIG_VERSION ? UNREADABLE : OLD_VERSION };
+        }
         return { value: parsed };
-      } catch {
-        return { value: null, warning: UNREADABLE };
-      }
+      }, UNAVAILABLE);
     },
 
     save(config: WheelConfig): StorageResult<null> {
-      const store = getStore();
-      if (!store) return { value: null, warning: UNAVAILABLE };
-      try {
+      return withStore<null>((store) => {
         store.setItem(key, JSON.stringify(config));
         return { value: null };
-      } catch {
-        return { value: null, warning: UNAVAILABLE };
-      }
+      }, UNAVAILABLE);
     },
   };
 }

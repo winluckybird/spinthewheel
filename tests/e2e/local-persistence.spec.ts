@@ -22,7 +22,7 @@ test('restores options, weights, theme and mute setting after reload', async ({ 
 test('degrades safely when saved data is corrupt', async ({ page }) => {
   await page.goto('/en/');
   await page.evaluate(() => {
-    localStorage.setItem('spin-the-wheel:v1:home', '{"version":1,"options":"bad"}');
+    localStorage.setItem('spin-the-wheel:home', '{"version":1,"options":"bad"}');
   });
 
   await page.reload();
@@ -30,6 +30,36 @@ test('degrades safely when saved data is corrupt', async ({ page }) => {
   await expect(page.locator('h1')).toBeVisible();
   await expect(page.getByLabel('Options (one per line)')).toHaveValue(/Alice/);
   await expect(page.getByText(/unreadable/i)).toBeVisible();
+});
+
+test('warns and starts fresh when saved config has an unsupported version', async ({ page }) => {
+  await page.goto('/en/');
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'spin-the-wheel:home',
+      JSON.stringify({ version: 0, options: [{ label: 'Old' }], theme: 'light', muted: false }),
+    );
+  });
+
+  await page.reload();
+
+  await expect(page.getByText(/unsupported version/i)).toBeVisible();
+  await expect(page.getByLabel('Options (one per line)')).toHaveValue(/Alice/);
+});
+
+test('rejects invalid weights in saved config', async ({ page }) => {
+  await page.goto('/en/');
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'spin-the-wheel:home',
+      JSON.stringify({ version: 1, options: [{ label: 'Alice', weight: 'x' }], theme: 'light', muted: false }),
+    );
+  });
+
+  await page.reload();
+
+  await expect(page.getByText(/unreadable/i)).toBeVisible();
+  await expect(page.getByLabel('Options (one per line)')).toHaveValue(/Alice/);
 });
 
 test('wheel still works when storage is unavailable', async ({ page }) => {
