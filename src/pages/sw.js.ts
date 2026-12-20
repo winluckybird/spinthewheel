@@ -48,7 +48,7 @@ const EXCLUDED_PATHS = ['/sitemap.xml', '/robots.txt', '/sw.js'];
 
 async function preCache() {
   const cache = await caches.open(CACHE_NAME);
-  await cache.addAll(PRECACHE_URLS);
+  await Promise.all(PRECACHE_URLS.map((url) => cache.add(url).catch(() => undefined)));
 
   const assets = new Set();
   for (const page of PRECACHE_URLS.filter((url) => url.startsWith('/en/'))) {
@@ -64,7 +64,9 @@ async function preCache() {
       return false;
     }
   });
-  if (cacheableAssets.length > 0) await cache.addAll(cacheableAssets);
+  if (cacheableAssets.length > 0) {
+    await Promise.all(cacheableAssets.map((url) => cache.add(url).catch(() => undefined)));
+  }
 }
 
 self.addEventListener('install', (event) => {
