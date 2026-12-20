@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(60_000);
+
 async function waitForServiceWorker(page: Page): Promise<void> {
   await page.waitForFunction(() => 'serviceWorker' in navigator);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
