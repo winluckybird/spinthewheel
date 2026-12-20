@@ -1,0 +1,13 @@
+{
+  "id": "country-wheel",
+  "label": "Countries",
+  "options": [
+    { "label": "Australia" }, { "label": "Brazil" }, { "label": "Canada" }, { "label": "China" },
+    { "label": "Egypt" }, { "label": "France" }, { "label": "Germany" }, { "label": "India" },
+    { "label": "Italy" }, { "label": "Japan" }, { "label": "Kenya" }, { "label": "Mexico" },
+    { "label": "Netherlands" }, { "label": "New Zealand" }, { "label": "Nigeria" }, { "label": "Norway" },
+    { "label": "Peru" }, { "label": "Poland" }, { "label": "Singapore" }, { "label": "South Africa" },
+    { "label": "Spain" }, { "label": "Sweden" }, { "label": "Thailand" }, { "label": "Turkey" },
+    { "label": "United Kingdom" }, { "label": "United States" }
+  ]
+}

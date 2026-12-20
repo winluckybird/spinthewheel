@@ -1,0 +1,9 @@
+{
+  "id": "color-wheel",
+  "label": "Colors",
+  "options": [
+    { "label": "Blue" }, { "label": "Red" }, { "label": "Green" }, { "label": "Yellow" },
+    { "label": "Orange" }, { "label": "Purple" }, { "label": "Pink" }, { "label": "Brown" },
+    { "label": "Black" }, { "label": "White" }, { "label": "Gold" }, { "label": "Silver" }
+  ]
+}

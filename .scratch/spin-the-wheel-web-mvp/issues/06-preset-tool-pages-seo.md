@@ -1,6 +1,6 @@
 # 06: 其余预设工具页与 SEO 基础
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Mode:** AFK
 **Blocked by:** 05 姓名转盘工具页与可复用模板
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)

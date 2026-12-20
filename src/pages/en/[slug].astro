@@ -1,0 +1,19 @@
+---
+import ToolPage from '../../components/ToolPage.astro';
+import { toolPresets, type ToolPreset } from '../../lib/presets';
+
+export function getStaticPaths() {
+  return toolPresets.map((preset) => ({
+    params: { slug: preset.id },
+    props: { preset },
+  }));
+}
+
+interface Props {
+  preset: ToolPreset;
+}
+
+const { preset } = Astro.props;
+---
+
+<ToolPage preset={preset} />

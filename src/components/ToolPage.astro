@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Wheel from './Wheel.astro';
+import ToolLinks from './ToolLinks.astro';
+import type { ToolPreset } from '../lib/presets';
+
+interface Props {
+  preset: ToolPreset;
+}
+
+const { preset } = Astro.props;
+const path = `/en/${preset.id}/`;
+const canonical = new URL(path, Astro.site).toString();
+---
+
+<BaseLayout title={preset.title} description={preset.description} canonical={canonical}>
+  <main class="mx-auto max-w-5xl p-8">
+    <h1 class="text-3xl font-bold">{preset.h1}</h1>
+    <p class="mt-4 mb-8">{preset.description}</p>
+    <Wheel
+      id={preset.id}
+      storageNamespace={preset.id}
+      initialOptions={preset.options}
+      allowNoRepeat={preset.allowNoRepeat}
+      allowRemoveWinner={preset.allowRemoveWinner}
+    />
+    <ToolLinks current={preset.id} />
+  </main>
+</BaseLayout>

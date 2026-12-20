@@ -1,0 +1,9 @@
+{
+  "id": "classroom-wheel",
+  "label": "Classroom activities",
+  "options": [
+    { "label": "Reward" }, { "label": "Task" }, { "label": "Question" }, { "label": "Group work" },
+    { "label": "Reading" }, { "label": "Writing" }, { "label": "Math game" }, { "label": "Brain break" },
+    { "label": "Homework" }, { "label": "Clean up" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "animal-wheel",
+  "label": "Animals",
+  "options": [
+    { "label": "Cat" }, { "label": "Dog" }, { "label": "Horse" }, { "label": "Cow" },
+    { "label": "Sheep" }, { "label": "Goat" }, { "label": "Pig" }, { "label": "Rabbit" },
+    { "label": "Chicken" }, { "label": "Duck" }, { "label": "Lion" }, { "label": "Tiger" },
+    { "label": "Bear" }, { "label": "Fox" }, { "label": "Wolf" }, { "label": "Elephant" },
+    { "label": "Giraffe" }, { "label": "Monkey" }, { "label": "Penguin" }, { "label": "Dolphin" },
+    { "label": "Whale" }, { "label": "Eagle" }, { "label": "Owl" }, { "label": "Snake" },
+    { "label": "Frog" }, { "label": "Butterfly" }
+  ]
+}

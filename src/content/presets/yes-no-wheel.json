@@ -1,0 +1,5 @@
+{
+  "id": "yes-no-wheel",
+  "label": "Quick decisions",
+  "options": [{ "label": "Yes" }, { "label": "No" }]
+}
