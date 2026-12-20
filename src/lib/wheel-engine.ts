@@ -18,6 +18,8 @@ export type ResultListener = (result: SpinResult) => void;
 export interface WheelEngine {
   setOptions(options: WheelOption[]): void;
   getOptions(): readonly WheelOption[];
+  setNoRepeat(enabled: boolean): void;
+  removeOption(index: number): void;
   spin(): SpinResult;
   subscribe(listener: ResultListener): () => void;
   setTheme(theme: WheelTheme): void;
@@ -51,6 +53,8 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   const listeners = new Set<ResultListener>();
   let destroyed = false;
   let pendingProgrammaticSpin = false;
+  let noRepeat = false;
+  let drawn = new Set<number>();
 
   let wheel: Wheel | null = null;
   if (config.container) {
@@ -83,7 +87,13 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   function pickIndex(): number {
     if (options.length === 0) throw new Error('Cannot spin without options');
 
-    const weights = options.map((option) => Math.max(0, option.weight ?? 1));
+    let candidates = options.map((_, index) => index).filter((index) => !drawn.has(index));
+    if (candidates.length === 0) {
+      drawn.clear();
+      candidates = options.map((_, index) => index);
+    }
+
+    const weights = candidates.map((index) => Math.max(0, options[index].weight ?? 1));
     const total = weights.reduce((sum, weight) => sum + weight, 0);
     if (total <= 0) throw new Error('Total weight must be greater than zero');
 
@@ -91,23 +101,51 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     const value = Math.max(0, Math.min(Number.isFinite(raw) ? raw : 0, 0.999999999999999)) * total;
 
     let cumulative = 0;
-    for (let index = 0; index < weights.length; index += 1) {
-      cumulative += weights[index];
-      if (value < cumulative) return index;
+    for (let position = 0; position < candidates.length; position += 1) {
+      cumulative += weights[position];
+      if (value < cumulative) {
+        const index = candidates[position];
+        if (noRepeat) drawn.add(index);
+        return index;
+      }
     }
-    return weights.length - 1;
+    const index = candidates[candidates.length - 1];
+    if (noRepeat) drawn.add(index);
+    return index;
   }
 
   return {
     setOptions(nextOptions): void {
       assertActive();
       options = [...nextOptions];
+      drawn.clear();
       if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
     },
 
     getOptions(): readonly WheelOption[] {
       assertActive();
       return options;
+    },
+
+    setNoRepeat(enabled): void {
+      assertActive();
+      noRepeat = enabled;
+      drawn.clear();
+    },
+
+    removeOption(index): void {
+      assertActive();
+      if (index < 0 || index >= options.length) return;
+
+      options.splice(index, 1);
+      const nextDrawn = new Set<number>();
+      for (const drawnIndex of drawn) {
+        if (drawnIndex === index) continue;
+        nextDrawn.add(drawnIndex > index ? drawnIndex - 1 : drawnIndex);
+      }
+      drawn = nextDrawn;
+
+      if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
     },
 
     spin(): SpinResult {

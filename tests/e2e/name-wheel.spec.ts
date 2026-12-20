@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+
+const NAME_WHEEL_URL = '/en/name-wheel/';
+
+test('name wheel loads its preset, metadata, and static content', async ({ page, browser }) => {
+  await page.goto(NAME_WHEEL_URL);
+
+  await expect(page.locator('h1')).toHaveText('Name Wheel');
+  await expect(page).toHaveTitle('Name Wheel | Spin the Wheel');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'Randomly pick a student from your class list without repeats.',
+  );
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    'Name Wheel | Spin the Wheel',
+  );
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    'content',
+    'Randomly pick a student from your class list without repeats.',
+  );
+  await expect(page.getByLabel('Options (one per line)')).toHaveValue('Alice\nBob\nCharlie\nDiana');
+
+  const noJsContext = await browser.newContext({ javaScriptEnabled: false });
+  const noJsPage = await noJsContext.newPage();
+  await noJsPage.goto(`http://127.0.0.1:4321${NAME_WHEEL_URL}`);
+  await expect(noJsPage.locator('h1')).toBeVisible();
+  await expect(noJsPage.getByLabel('Options (one per line)')).toHaveValue('Alice\nBob\nCharlie\nDiana');
+  await noJsContext.close();
+});
+
+test('no-repeat draws each preset name once before starting a new round', async ({ page }) => {
+  await page.goto(NAME_WHEEL_URL);
+
+  await page.getByLabel('No repeat').check();
+  const status = page.getByRole('status');
+  const winners: string[] = [];
+
+  for (let draw = 0; draw < 4; draw += 1) {
+    await page.getByRole('button', { name: 'Spin' }).click();
+    await expect(status).not.toHaveText('Choose options and spin');
+    winners.push((await status.textContent())?.trim() ?? '');
+  }
+
+  expect(winners).toHaveLength(4);
+  expect(new Set(winners).size).toBe(4);
+});
+
+test('removing a winner stops that name from being drawn again', async ({ page }) => {
+  await page.goto(NAME_WHEEL_URL);
+
+  const status = page.getByRole('status');
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).not.toHaveText('Choose options and spin');
+  const winner = (await status.textContent())?.trim() ?? '';
+
+  await page.getByRole('button', { name: 'Remove winner' }).click();
+  const options = page.getByLabel('Options (one per line)');
+  expect((await options.inputValue()).split('\n')).not.toContain(winner);
+
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).not.toHaveText('Choose options and spin');
+  await expect(status).not.toHaveText(winner);
+});

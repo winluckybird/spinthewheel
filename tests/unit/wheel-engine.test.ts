@@ -45,4 +45,41 @@ describe('WheelEngine public contract', () => {
 
     expect(engine.spin().index).toBe(1);
   });
+
+  it('avoids repeats within a round and starts a new round after all options are drawn', () => {
+    const random = vi
+      .fn()
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0);
+    const engine = createWheelEngine({ random });
+    engine.setOptions([{ label: 'Alice' }, { label: 'Bob' }, { label: 'Charlie' }]);
+    engine.setNoRepeat(true);
+
+    expect(engine.spin().option.label).toBe('Alice');
+    expect(engine.spin().option.label).toBe('Bob');
+    expect(engine.spin().option.label).toBe('Charlie');
+    expect(engine.spin().option.label).toBe('Alice');
+  });
+
+  it('does not draw an option after it has been removed', () => {
+    const engine = createWheelEngine({ random: () => 0 });
+    engine.setOptions([{ label: 'Alice' }, { label: 'Bob' }]);
+    engine.removeOption(0);
+
+    expect(engine.getOptions().map((option) => option.label)).toEqual(['Bob']);
+    expect(engine.spin().option.label).toBe('Bob');
+  });
+
+  it('keeps a no-repeat round consistent after removing an option', () => {
+    const random = vi.fn().mockReturnValueOnce(0).mockReturnValueOnce(0);
+    const engine = createWheelEngine({ random });
+    engine.setOptions([{ label: 'Alice' }, { label: 'Bob' }, { label: 'Charlie' }]);
+    engine.setNoRepeat(true);
+
+    expect(engine.spin().option.label).toBe('Alice');
+    engine.removeOption(0);
+    expect(engine.spin().option.label).toBe('Bob');
+  });
 });

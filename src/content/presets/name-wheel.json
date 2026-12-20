@@ -1,0 +1,10 @@
+{
+  "id": "name-wheel",
+  "label": "Class names",
+  "options": [
+    { "label": "Alice" },
+    { "label": "Bob" },
+    { "label": "Charlie" },
+    { "label": "Diana" }
+  ]
+}

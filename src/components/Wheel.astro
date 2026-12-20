@@ -1,10 +1,23 @@
 ---
+import type { WheelOption } from '../lib/wheel-engine';
+import { optionsToText } from '../lib/wheel-storage';
+
 interface Props {
   id?: string;
   storageNamespace: string;
+  initialOptions?: WheelOption[];
+  allowNoRepeat?: boolean;
+  allowRemoveWinner?: boolean;
 }
 
-const { id = 'wheel', storageNamespace } = Astro.props;
+const {
+  id = 'wheel',
+  storageNamespace,
+  initialOptions = [{ label: 'Alice' }, { label: 'Bob' }, { label: 'Charlie' }],
+  allowNoRepeat = false,
+  allowRemoveWinner = false,
+} = Astro.props;
+const initialOptionsText = optionsToText(initialOptions);
 ---
 
 <section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
@@ -23,9 +36,7 @@ const { id = 'wheel', storageNamespace } = Astro.props;
         data-wheel-options
         rows="6"
         class="w-full rounded border border-slate-300 p-2"
-      >Alice
-Bob
-Charlie</textarea>
+      >{initialOptionsText}</textarea>
       <p class="mt-1 text-xs text-slate-500">Use <code>label|weight</code> to set a weight (default 1).</p>
     </div>
 
@@ -34,7 +45,17 @@ Charlie</textarea>
       <button type="button" data-wheel-clear class="rounded border border-slate-300 px-3 py-2">Clear</button>
       <button type="button" data-wheel-spin class="rounded bg-blue-700 px-3 py-2 text-white">Spin</button>
       <button type="button" data-wheel-mute aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Mute</button>
+      {allowRemoveWinner && (
+        <button type="button" data-wheel-remove-winner class="rounded border border-slate-300 px-3 py-2">Remove winner</button>
+      )}
     </div>
+
+    {allowNoRepeat && (
+      <label class="flex items-center gap-2 text-sm" for={`${id}-no-repeat`}>
+        <input id={`${id}-no-repeat`} type="checkbox" data-wheel-no-repeat />
+        No repeat
+      </label>
+    )}
 
     <div>
       <label class="mb-1 block text-sm font-medium" for={`${id}-theme`}>Theme</label>
@@ -65,6 +86,8 @@ Charlie</textarea>
     const themeSelect = root.querySelector<HTMLSelectElement>('[data-wheel-theme]');
     const result = root.querySelector<HTMLElement>('[data-wheel-result]');
     const storageStatus = root.querySelector<HTMLElement>('[data-wheel-storage-status]');
+    const noRepeatInput = root.querySelector<HTMLInputElement>('[data-wheel-no-repeat]');
+    const removeWinnerButton = root.querySelector<HTMLButtonElement>('[data-wheel-remove-winner]');
 
     const namespace = root.dataset.wheelStorageNamespace;
     if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
@@ -75,8 +98,10 @@ Charlie</textarea>
     const status = storageStatus;
     const storage = createWheelStorage(namespace);
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
+    engine.setNoRepeat(noRepeatInput?.checked ?? false);
     let muted = false;
     let audioContext: AudioContext | null = null;
+    let lastResultIndex: number | null = null;
 
     function report(warning?: string): void {
       if (status) status.textContent = warning ?? '';
@@ -98,6 +123,7 @@ Charlie</textarea>
 
     engine.subscribe((spinResult) => {
       output.textContent = spinResult.option.label;
+      lastResultIndex = spinResult.index;
       playSound();
     });
 
@@ -129,6 +155,7 @@ Charlie</textarea>
     function applyOptions(): void {
       syncOptions();
       output.textContent = PROMPT;
+      lastResultIndex = null;
       saveConfig();
     }
 
@@ -150,6 +177,21 @@ Charlie</textarea>
         return;
       }
       engine.spin();
+    });
+
+    noRepeatInput?.addEventListener('change', () => {
+      engine.setNoRepeat(noRepeatInput.checked);
+      output.textContent = PROMPT;
+      lastResultIndex = null;
+    });
+
+    removeWinnerButton?.addEventListener('click', () => {
+      if (lastResultIndex === null) return;
+      engine.removeOption(lastResultIndex);
+      optionsInput!.value = optionsToText(engine.getOptions());
+      output.textContent = PROMPT;
+      lastResultIndex = null;
+      saveConfig();
     });
 
     muteButton.addEventListener('click', () => {
