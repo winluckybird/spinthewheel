@@ -1,5 +1,5 @@
 ---
-import { toolPresets } from '../lib/presets';
+import { toolPath, toolPresets } from '../lib/presets';
 
 interface Props {
   current?: string;
@@ -15,7 +15,7 @@ const { current } = Astro.props;
       <li>
         <a
           class="text-blue-700 underline"
-          href={`/en/${preset.id}/`}
+          href={toolPath(preset.id)}
           aria-current={preset.id === current ? 'page' : undefined}
         >{preset.h1}</a>
       </li>

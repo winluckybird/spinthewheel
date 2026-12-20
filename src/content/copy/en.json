@@ -1,4 +1,23 @@
 {
   "home.title": "Spin the Wheel",
-  "home.description": "Create a custom wheel, spin it, and let chance decide."
+  "home.description": "Create a custom wheel, spin it, and let chance decide.",
+  "tools.titleSuffix": " | Spin the Wheel",
+  "tools.name-wheel.h1": "Name Wheel",
+  "tools.name-wheel.description": "Randomly pick a student from your class list without repeats.",
+  "tools.yes-no-wheel.h1": "Yes or No Wheel",
+  "tools.yes-no-wheel.description": "Make quick decisions with a simple yes or no wheel.",
+  "tools.number-wheel-1-10.h1": "Number Wheel 1-10",
+  "tools.number-wheel-1-10.description": "Pick a random number from 1 to 10 for games and lessons.",
+  "tools.number-wheel-1-100.h1": "Number Wheel 1-100",
+  "tools.number-wheel-1-100.description": "Pick a random number from 1 to 100 for games and lessons.",
+  "tools.letter-wheel.h1": "Letter Wheel",
+  "tools.letter-wheel.description": "Draw random letters for phonics, spelling, and classroom games.",
+  "tools.country-wheel.h1": "Country Wheel",
+  "tools.country-wheel.description": "Explore random countries for geography and language activities.",
+  "tools.animal-wheel.h1": "Animal Wheel",
+  "tools.animal-wheel.description": "Pick a random animal for games, stories, and classroom activities.",
+  "tools.color-wheel.h1": "Color Wheel",
+  "tools.color-wheel.description": "Pick a random color for games, art, and classroom activities.",
+  "tools.classroom-wheel.h1": "Classroom Wheel",
+  "tools.classroom-wheel.description": "Run classroom rewards, tasks, and activities with a shared wheel."
 }

@@ -2,14 +2,14 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Wheel from './Wheel.astro';
 import ToolLinks from './ToolLinks.astro';
-import type { ToolPreset } from '../lib/presets';
+import { toolPath, type ToolPreset } from '../lib/presets';
 
 interface Props {
   preset: ToolPreset;
 }
 
 const { preset } = Astro.props;
-const path = `/en/${preset.id}/`;
+const path = toolPath(preset.id);
 const canonical = new URL(path, Astro.site).toString();
 ---
 
