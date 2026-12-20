@@ -114,3 +114,4 @@ Status: ready-for-agent
 - 来源决策：[ADR-0001 Web MVP 技术栈](../../../docs/adr/0001-web-mvp-tech-stack.md)、wayfinder 地图 `.scratch/spin-the-wheel-tech-stack/map.md` 及其 8 张决策票、研究报告 `docs/research/2026-12-18-spin-the-wheel-opportunity.md`。
 - 术语沿用 ADR 与决策票：工具页、Wheel Engine 薄封装、预设数据、分享链接、本地存储。仓库尚无 `GLOSSARY.md`，未创建。
 - 本 spec 已完成，下一步进入 `/to-tickets` 拆分垂直切片；在此之前不开始编码。
+- 后续文案/i18n 票需顺手收拢：`ToolPage.astro` 的 `How this wheel helps` 与 `Classroom ideas` 两个小标题目前硬编码在模板里；后者对 Yes/No 等非教学场景略窄，应改为中性的 JSON 文案键。

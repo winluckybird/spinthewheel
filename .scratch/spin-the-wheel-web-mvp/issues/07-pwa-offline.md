@@ -1,6 +1,6 @@
 # 07: PWA 安装与离线
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Mode:** AFK
 **Blocked by:** 06 其余预设工具页与 SEO 基础
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -14,6 +14,14 @@
 ## What to build
 
 可安装 PWA；service worker 缓存工具页与静态资源；缓存版本管理、旧缓存清理与版本更新提示；真实浏览器离线可用。
+
+## Implementation constraints
+
+- Manifest：`start_url` 必须为 `/en/`，`scope` 必须为 `/`；不要从 `/` 启动，避免主屏图标多跳一次或在离线时卡在根路径 meta refresh。
+- 图标：必须提供真实 PNG `192x192` 与 `512x512`，其中一个带 `purpose: "maskable"`；不得只放 SVG。
+- 预缓存：覆盖全部 `/en/` 路由 HTML、JS/CSS bundle、转盘音效/字体资产（当前实现为 Web Audio 生成音、无字体文件，记录为空集合）；`sitemap.xml` 与 `robots.txt` 不参与导航回退。
+- 缓存版本：本票 `Definition of done` 保持“无新增依赖”，因此不引入 `@vite-pwa/astro` 或 Workbox；必须把构建哈希写入 cache name，并在 `activate` 中清理旧缓存。禁止手写依赖脆弱内容哈希的静态 `sw.js`。
+- 离线 E2E：Playwright 必须等待 Service Worker ready 后 `context.setOffline(true)`，刷新当前页、跨页切到另一个预设转盘页，并成功完成一次按钮旋转与结果播报；同时不得破坏现有 E2E/Vitest。
 
 ## Delivery scope
 

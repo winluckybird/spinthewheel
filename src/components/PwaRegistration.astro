@@ -1,0 +1,55 @@
+<div data-pwa-update hidden role="status" aria-live="polite" class="fixed bottom-4 left-4 z-50 rounded bg-slate-900 px-4 py-3 text-white shadow-lg">
+  <span>New version available.</span>
+  <button type="button" data-pwa-reload class="ml-3 underline">Reload</button>
+</div>
+
+<script>
+  const updateBanner = document.querySelector<HTMLElement>('[data-pwa-update]');
+  const reloadButton = document.querySelector<HTMLButtonElement>('[data-pwa-reload]');
+
+  function assetUrls(): string[] {
+    return Array.from(document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel="stylesheet"]'))
+      .map((element) => element instanceof HTMLScriptElement ? element.src : element.href)
+      .filter((url) => new URL(url, location.href).origin === location.origin)
+      .map((url) => new URL(url, location.href).pathname);
+  }
+
+  let hadController = Boolean(navigator.serviceWorker?.controller);
+
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
+    if (hadController && updateBanner) updateBanner.hidden = false;
+    hadController = true;
+  });
+
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event instanceof MessageEvent && event.data?.type === 'UPDATE_AVAILABLE' && updateBanner) {
+      updateBanner.hidden = false;
+    }
+  });
+
+  async function register(): Promise<void> {
+    if (!('serviceWorker' in navigator)) return;
+
+    await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    const registration = await navigator.serviceWorker.ready;
+    registration.active?.postMessage({ type: 'PRECACHE_ASSETS', urls: assetUrls() });
+
+    registration.addEventListener('updatefound', () => {
+      const installing = registration.installing;
+      installing?.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller && updateBanner) {
+          updateBanner.hidden = false;
+        }
+      });
+    });
+  }
+
+  reloadButton?.addEventListener('click', () => {
+    navigator.serviceWorker.getRegistration().then((registration) => {
+      registration?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    });
+  });
+
+  void register();
+</script>
