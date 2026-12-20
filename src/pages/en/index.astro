@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Wheel from '../../components/Wheel.astro';
 import { getCopy } from '../../lib/copy';
 
 const title = getCopy('en', 'home.title');
@@ -7,8 +8,9 @@ const description = getCopy('en', 'home.description');
 ---
 
 <BaseLayout title={title} description={description}>
-  <main class="mx-auto max-w-3xl p-8">
+  <main class="mx-auto max-w-5xl p-8">
     <h1 class="text-3xl font-bold">{title}</h1>
-    <p class="mt-4">{description}</p>
+    <p class="mt-4 mb-8">{description}</p>
+    <Wheel id="home-wheel" />
   </main>
 </BaseLayout>

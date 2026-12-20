@@ -1,0 +1,145 @@
+---
+interface Props {
+  id?: string;
+}
+
+const { id = 'wheel' } = Astro.props;
+---
+
+<section data-wheel-root={id} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+  <div
+    data-wheel-canvas
+    class="aspect-square w-full rounded-lg border border-slate-200 bg-white"
+    role="img"
+    aria-label="Random selection wheel"
+  ></div>
+
+  <div class="flex flex-col gap-4">
+    <div>
+      <label class="mb-1 block text-sm font-medium" for={`${id}-options`}>Options (one per line)</label>
+      <textarea
+        id={`${id}-options`}
+        data-wheel-options
+        rows="6"
+        class="w-full rounded border border-slate-300 p-2"
+      >Alice
+Bob
+Charlie</textarea>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button type="button" data-wheel-apply class="rounded bg-slate-800 px-3 py-2 text-white">Apply options</button>
+      <button type="button" data-wheel-clear class="rounded border border-slate-300 px-3 py-2">Clear</button>
+      <button type="button" data-wheel-spin class="rounded bg-blue-700 px-3 py-2 text-white">Spin</button>
+      <button type="button" data-wheel-mute aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Mute</button>
+    </div>
+
+    <div>
+      <label class="mb-1 block text-sm font-medium" for={`${id}-theme`}>Theme</label>
+      <select id={`${id}-theme`} data-wheel-theme class="rounded border border-slate-300 p-2">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+
+    <output data-wheel-result role="status" aria-live="polite" class="min-h-6 font-semibold">Choose options and spin</output>
+  </div>
+</section>
+
+<script>
+  import { Wheel } from 'spin-wheel';
+  import { createWheelEngine } from '../lib/wheel-engine';
+
+  const LIGHT_BACKGROUNDS = ['#ffffff', '#e2e8f0'];
+  const LIGHT_LABELS = ['#0f172a'];
+  const DARK_BACKGROUNDS = ['#0f172a', '#1e293b'];
+  const DARK_LABELS = ['#f8fafc'];
+  const PROMPT = 'Choose options and spin';
+
+  document.querySelectorAll<HTMLElement>('[data-wheel-root]').forEach((root) => {
+    const optionsInput = root.querySelector<HTMLTextAreaElement>('[data-wheel-options]');
+    const canvas = root.querySelector<HTMLElement>('[data-wheel-canvas]');
+    const applyButton = root.querySelector<HTMLButtonElement>('[data-wheel-apply]');
+    const clearButton = root.querySelector<HTMLButtonElement>('[data-wheel-clear]');
+    const spinButton = root.querySelector<HTMLButtonElement>('[data-wheel-spin]');
+    const muteButton = root.querySelector<HTMLButtonElement>('[data-wheel-mute]');
+    const themeSelect = root.querySelector<HTMLSelectElement>('[data-wheel-theme]');
+    const result = root.querySelector<HTMLElement>('[data-wheel-result]');
+
+    if (!optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
+      return;
+    }
+
+    const engine = createWheelEngine();
+    const wheel = new Wheel(canvas, {
+      items: [],
+      isInteractive: true,
+      pointerAngle: 0,
+      itemBackgroundColors: LIGHT_BACKGROUNDS,
+      itemLabelColors: LIGHT_LABELS,
+    });
+
+    let muted = false;
+    let audioContext: AudioContext | null = null;
+
+    function readOptions() {
+      return optionsInput!.value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
+        .map((label) => ({ label }));
+    }
+
+    function applyOptions(): void {
+      const options = readOptions();
+      engine.setOptions(options);
+      wheel.items = options.map((option) => ({ label: option.label }));
+      result!.textContent = PROMPT;
+    }
+
+    function playSound(): void {
+      if (muted || !window.AudioContext) return;
+      audioContext ??= new AudioContext();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+      gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 0.12);
+    }
+
+    applyButton.addEventListener('click', applyOptions);
+
+    clearButton.addEventListener('click', () => {
+      optionsInput!.value = '';
+      applyOptions();
+    });
+
+    spinButton.addEventListener('click', () => {
+      if (engine.getOptions().length === 0) {
+        result!.textContent = PROMPT;
+        return;
+      }
+      const spinResult = engine.spin();
+      result!.textContent = spinResult.option.label;
+      playSound();
+      wheel.spinToItem(spinResult.index, 900, true, 2, 1);
+    });
+
+    muteButton.addEventListener('click', () => {
+      muted = !muted;
+      muteButton!.setAttribute('aria-pressed', String(muted));
+    });
+
+    themeSelect.addEventListener('change', () => {
+      const dark = themeSelect!.value === 'dark';
+      wheel.itemBackgroundColors = dark ? DARK_BACKGROUNDS : LIGHT_BACKGROUNDS;
+      wheel.itemLabelColors = dark ? DARK_LABELS : LIGHT_LABELS;
+    });
+
+    applyOptions();
+  });
+</script>

@@ -1,6 +1,6 @@
 # 02: 首页转盘可旋转
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Mode:** AFK
 **Blocked by:** 01 Project Foundation
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -27,12 +27,12 @@
 
 ## Acceptance criteria
 
-- [ ] 用户输入选项后点击旋转，页面显示一个来自选项集合的结果。
-- [ ] 批量粘贴一行一个选项可正确拆分为多个选项。
-- [ ] 注入固定随机来源时，结果可重复；权重配置在公开契约测试中体现。
-- [ ] 静音开关生效，不产生意外声音；基础主题可切换且不影响可用性。
-- [ ] 键盘可到达主要控件，结果有可访问文本。
-- [ ] 项目仍可构建、运行和测试。
+- [x] 用户输入选项后点击旋转，页面显示一个来自选项集合的结果。
+- [x] 批量粘贴一行一个选项可正确拆分为多个选项。
+- [x] 注入固定随机来源时，结果可重复；权重配置在公开契约测试中体现。
+- [x] 静音开关生效，不产生意外声音；基础主题可切换且不影响可用性。
+- [x] 键盘可到达主要控件，结果有可访问文本。
+- [x] 项目仍可构建、运行和测试。
 
 ## Testing strategy
 
@@ -47,3 +47,11 @@
 ## Definition of done
 
 - 验收标准全部通过；类型检查、Vitest、Playwright 均绿；无新增依赖；票状态改为 resolved。
+
+## Comments
+
+- 新增批准依赖 `spin-wheel@5.0.2`（MIT）作为第三方转盘实现；项目内 `WheelEngine` 公开 API 封装随机来源注入、权重、结果订阅与销毁，页面不依赖第三方库 API。
+- TDD：Vitest 先 RED（缺失 `src/lib/wheel-engine`）后 GREEN（4 个引擎契约测试）；Playwright 先 RED（缺失选项输入控件）后 GREEN（2 个首页行为测试）。
+- 实现包含共享 `Wheel` 组件：批量粘贴/应用/清空、旋转与结果展示、Web Audio 短音与静音开关、明暗主题、可访问标签与 `aria-live` 结果。
+- 已验证：`npm run typecheck`、`npm test`（5 passed）、`npm run e2e`（4 passed）、`npm run build`、`npm run check:licenses` 全绿；lints 0 errors / 0 warnings。
+- 票已 resolved。
