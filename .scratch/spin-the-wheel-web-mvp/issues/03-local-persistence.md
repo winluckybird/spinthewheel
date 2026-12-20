@@ -1,6 +1,6 @@
 # 03: 本地保存名单
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Mode:** AFK
 **Blocked by:** 02 首页转盘可旋转
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)

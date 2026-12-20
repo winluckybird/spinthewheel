@@ -1,12 +1,14 @@
 ---
 interface Props {
   id?: string;
+  storageNamespace?: string;
 }
 
-const { id = 'wheel' } = Astro.props;
+const { id = 'wheel', storageNamespace } = Astro.props;
+const namespace = storageNamespace ?? (id.replace(/-wheel$/, '') || id);
 ---
 
-<section data-wheel-root={id} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+<section data-wheel-root={id} data-wheel-storage-namespace={namespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
   <div
     data-wheel-canvas
     class="aspect-square w-full rounded-lg border border-slate-200 bg-white"
@@ -44,11 +46,13 @@ Charlie</textarea>
     </div>
 
     <output data-wheel-result role="status" aria-live="polite" class="min-h-6 font-semibold">Choose options and spin</output>
+    <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-amber-600"></p>
   </div>
 </section>
 
 <script>
   import { createWheelEngine, type WheelTheme } from '../lib/wheel-engine';
+  import { createWheelStorage, parseOptionsText, optionsToText } from '../lib/wheel-storage';
 
   const PROMPT = 'Choose options and spin';
 
@@ -61,15 +65,23 @@ Charlie</textarea>
     const muteButton = root.querySelector<HTMLButtonElement>('[data-wheel-mute]');
     const themeSelect = root.querySelector<HTMLSelectElement>('[data-wheel-theme]');
     const result = root.querySelector<HTMLElement>('[data-wheel-result]');
+    const storageStatus = root.querySelector<HTMLElement>('[data-wheel-storage-status]');
 
     if (!optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
       return;
     }
 
     const output = result;
+    const status = storageStatus;
+    const namespace = root.dataset.wheelStorageNamespace ?? 'home';
+    const storage = createWheelStorage(namespace);
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
     let muted = false;
     let audioContext: AudioContext | null = null;
+
+    function report(warning?: string): void {
+      if (status) status.textContent = warning ?? '';
+    }
 
     function playSound(): void {
       if (muted || !window.AudioContext) return;
@@ -90,22 +102,36 @@ Charlie</textarea>
       playSound();
     });
 
-    function readOptions() {
-      return optionsInput!.value
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-        .map((line) => {
-          const [label, rawWeight] = line.split('|').map((part) => part.trim());
-          const weight = rawWeight ? Number(rawWeight) : undefined;
-          return weight !== undefined && Number.isFinite(weight) && weight > 0 ? { label, weight } : { label };
-        });
+    function saveConfig(): void {
+      const saved = storage.save({
+        version: 1,
+        options: [...engine.getOptions()],
+        theme: themeSelect!.value as WheelTheme,
+        muted,
+      });
+      report(saved.warning);
+    }
+
+    function syncOptions(): void {
+      engine.setOptions(parseOptionsText(optionsInput!.value));
     }
 
     function applyOptions(): void {
-      engine.setOptions(readOptions());
+      syncOptions();
       output.textContent = PROMPT;
+      saveConfig();
     }
+
+    const loaded = storage.load();
+    report(loaded.warning);
+    if (loaded.value) {
+      optionsInput.value = optionsToText(loaded.value.options);
+      themeSelect.value = loaded.value.theme;
+      muted = loaded.value.muted;
+      muteButton.setAttribute('aria-pressed', String(muted));
+      engine.setTheme(loaded.value.theme);
+    }
+    syncOptions();
 
     applyButton.addEventListener('click', applyOptions);
 
@@ -125,12 +151,12 @@ Charlie</textarea>
     muteButton.addEventListener('click', () => {
       muted = !muted;
       muteButton!.setAttribute('aria-pressed', String(muted));
+      saveConfig();
     });
 
     themeSelect.addEventListener('change', () => {
       engine.setTheme(themeSelect!.value as WheelTheme);
+      saveConfig();
     });
-
-    applyOptions();
   });
 </script>
