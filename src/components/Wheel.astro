@@ -177,6 +177,7 @@ const resultId = `${id}-result`;
       syncOptions();
       resetSelection();
       saveConfig();
+      if (namespace !== 'home') trackEvent('preset_select', { preset_id: namespace });
     }
 
     const loaded = storage.load();

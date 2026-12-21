@@ -6,11 +6,7 @@
   box-shadow: 0 0 0 5px rgb(29 78 216 / 0.2);
 }
 
-[data-wheel-root] :where(button, select, textarea, input):not([type='checkbox']) {
-  min-height: 44px;
-  touch-action: manipulation;
-}
-
+[data-wheel-root] :where(button, select, textarea, input):not([type='checkbox']),
 [data-consent-banner] button,
 [data-consent-settings] {
   min-height: 44px;

@@ -17,7 +17,7 @@
 </footer>
 
 <script>
-  import { applyConsent, initializeAnalytics, measurementId, readConsent } from '../lib/analytics';
+  import { applyConsent, initializeAnalytics, measurementId, readConsent, type ConsentChoice } from '../lib/analytics';
 
   const banner = document.querySelector<HTMLElement>('[data-consent-banner]');
   const accept = document.querySelector<HTMLButtonElement>('[data-consent-accept]');
@@ -25,7 +25,7 @@
   const settings = document.querySelector<HTMLButtonElement>('[data-consent-settings]');
   const status = document.querySelector<HTMLElement>('[data-consent-status]');
 
-  function render(): void {
+  function renderConsentUi(): void {
     const available = Boolean(measurementId());
     const consent = readConsent();
     if (banner) banner.hidden = !available || consent !== null;
@@ -33,9 +33,9 @@
     if (status) status.textContent = consent === 'accepted' ? 'Analytics accepted.' : consent === 'declined' ? 'Analytics declined.' : '';
   }
 
-  function decide(choice: 'accepted' | 'declined'): void {
+  function decide(choice: ConsentChoice): void {
     applyConsent(choice);
-    render();
+    renderConsentUi();
   }
 
   accept?.addEventListener('click', () => decide('accepted'));
@@ -47,5 +47,5 @@
   });
 
   initializeAnalytics();
-  render();
+  renderConsentUi();
 </script>

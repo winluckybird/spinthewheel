@@ -27,7 +27,7 @@ test('degrades safely when saved data is corrupt', async ({ page }) => {
 
   await page.reload();
 
-  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Spin the Wheel' })).toBeVisible();
   await expect(page.getByLabel('Options (one per line)')).toHaveValue(/Alice/);
   await expect(page.getByText(/unreadable/i)).toBeVisible();
 });
