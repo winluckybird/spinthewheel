@@ -23,6 +23,7 @@ export interface WheelEngine {
   spin(): SpinResult;
   subscribe(listener: ResultListener): () => void;
   setTheme(theme: WheelTheme): void;
+  setLargeText(enabled: boolean): void;
   destroy(): void;
 }
 
@@ -180,6 +181,12 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       if (!wheel) return;
       wheel.itemBackgroundColors = THEMES[theme].backgrounds;
       wheel.itemLabelColors = THEMES[theme].labels;
+    },
+
+    setLargeText(enabled): void {
+      assertActive();
+      if (!wheel) return;
+      wheel.itemLabelFontSizeMax = enabled ? 130 : 100;
     },
 
     destroy(): void {

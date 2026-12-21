@@ -24,6 +24,7 @@ const resultId = `${id}-result`;
 <section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
   <div
     data-wheel-canvas
+    data-wheel-canvas-large-text="false"
     class="aspect-square w-full rounded-lg border border-slate-200 bg-white"
     role="img"
     aria-label="Random selection wheel"
@@ -103,8 +104,8 @@ const resultId = `${id}-result`;
       return;
     }
 
-    const output = result;
-    const status = storageStatus;
+    const resultOutput = result;
+    const storageStatusLine = storageStatus;
     const storage = createWheelStorage(namespace);
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
     engine.setNoRepeat(noRepeatInput?.checked ?? false);
@@ -112,8 +113,12 @@ const resultId = `${id}-result`;
     let audioContext: AudioContext | null = null;
     let lastResultIndex: number | null = null;
 
-    function report(warning?: string): void {
-      if (status) status.textContent = warning ?? '';
+    function setPressed(button: HTMLButtonElement | null, active: boolean): void {
+      button?.setAttribute('aria-pressed', String(active));
+    }
+
+    function reportStorageWarning(warning?: string): void {
+      if (storageStatusLine) storageStatusLine.textContent = warning ?? '';
     }
 
     function playSound(): void {
@@ -131,7 +136,7 @@ const resultId = `${id}-result`;
     }
 
     engine.subscribe((spinResult) => {
-      output.textContent = spinResult.option.label;
+      resultOutput.textContent = spinResult.option.label;
       lastResultIndex = spinResult.index;
       playSound();
     });
@@ -146,7 +151,7 @@ const resultId = `${id}-result`;
     }
 
     function saveConfig(): void {
-      report(storage.save(currentConfig()).warning);
+      reportStorageWarning(storage.save(currentConfig()).warning);
     }
 
     function syncOptions(): void {
@@ -162,7 +167,7 @@ const resultId = `${id}-result`;
     }
 
     function resetSelection(): void {
-      output.textContent = PROMPT;
+      resultOutput.textContent = PROMPT;
       lastResultIndex = null;
     }
 
@@ -173,7 +178,7 @@ const resultId = `${id}-result`;
     }
 
     const loaded = storage.load();
-    report(loaded.warning);
+    reportStorageWarning(loaded.warning);
     if (loaded.value) applyStoredState(loaded.value);
     syncOptions();
 
@@ -207,7 +212,7 @@ const resultId = `${id}-result`;
 
     muteButton.addEventListener('click', () => {
       muted = !muted;
-      muteButton!.setAttribute('aria-pressed', String(muted));
+      setPressed(muteButton, muted);
       saveConfig();
     });
 
@@ -220,22 +225,22 @@ const resultId = `${id}-result`;
       fullscreenButton.addEventListener('click', () => {
         const active = document.fullscreenElement === root;
         const action = active ? document.exitFullscreen() : root.requestFullscreen();
-        void action.catch(() => report('Fullscreen is unavailable in this browser.'));
+        void action.catch(() => reportStorageWarning('Fullscreen is unavailable in this browser.'));
       });
       document.addEventListener('fullscreenchange', () => {
-        const active = document.fullscreenElement === root;
-        fullscreenButton.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
-        fullscreenButton.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen');
-        fullscreenButton.setAttribute('aria-pressed', String(active));
+        setPressed(fullscreenButton, document.fullscreenElement === root);
       });
+    } else if (fullscreenButton) {
+      fullscreenButton.disabled = true;
+      fullscreenButton.setAttribute('aria-disabled', 'true');
     }
 
     largeTextButton?.addEventListener('click', () => {
       const active = !document.documentElement.classList.contains('wheel-large-text');
       document.documentElement.classList.toggle('wheel-large-text', active);
-      largeTextButton.textContent = active ? 'Standard text' : 'Large text';
-      largeTextButton.setAttribute('aria-label', active ? 'Standard text' : 'Large text');
-      largeTextButton.setAttribute('aria-pressed', String(active));
+      engine.setLargeText(active);
+      canvas.dataset.wheelCanvasLargeText = String(active);
+      setPressed(largeTextButton, active);
     });
 
     document.addEventListener('wheel:apply-config', (event) => {

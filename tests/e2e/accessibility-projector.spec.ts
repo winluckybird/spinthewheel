@@ -1,4 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+async function tabUntilFocused(page: Page, locator: Locator): Promise<void> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await page.keyboard.press('Tab');
+    if (await locator.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error('Target control was not reachable by keyboard');
+}
 
 test('keyboard user can apply, spin, reset, and change theme with a visible focus ring', async ({ page }) => {
   await page.goto('/en/');
@@ -74,7 +82,7 @@ test('fullscreen and large-text controls expose state and change the view', asyn
   await fullscreen.click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await expect(fullscreen).toHaveAttribute('aria-pressed', 'true');
-  await expect(fullscreen).toHaveText('Exit fullscreen');
+  await expect(fullscreen).toHaveText('Fullscreen');
   await expect(root).toBeVisible();
 
   await fullscreen.click();
@@ -86,12 +94,48 @@ test('fullscreen and large-text controls expose state and change the view', asyn
   const normalSize = await spin.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
   await largeText.click();
   await expect(page.locator('html')).toHaveClass(/wheel-large-text/);
+  await expect(largeText).toHaveText('Large text');
   await expect(largeText).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-wheel-canvas-large-text]')).toHaveAttribute('data-wheel-canvas-large-text', 'true');
   const largeSize = await spin.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
   expect(largeSize).toBeGreaterThan(normalSize);
 
   await largeText.click();
   await expect(page.locator('html')).not.toHaveClass(/wheel-large-text/);
+  await expect(largeText).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-wheel-canvas-large-text]')).toHaveAttribute('data-wheel-canvas-large-text', 'false');
+});
+
+test('keyboard reaches tool-specific and display controls', async ({ page }) => {
+  await page.goto('/en/name-wheel/');
+
+  const result = page.getByRole('status');
+  const options = page.getByLabel('Options (one per line)');
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(result).not.toHaveText('Choose options and spin');
+  const winner = (await result.textContent())?.trim() ?? '';
+
+  await tabUntilFocused(page, page.getByRole('button', { name: 'Remove winner' }));
+  await page.keyboard.press('Enter');
+  expect((await options.inputValue()).split('\n')).not.toContain(winner);
+
+  const noRepeat = page.getByLabel('No repeat');
+  await tabUntilFocused(page, noRepeat);
+  await page.keyboard.press('Space');
+  await expect(noRepeat).toBeChecked();
+
+  const fullscreen = page.locator('[data-wheel-fullscreen]');
+  await tabUntilFocused(page, fullscreen);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+
+  const largeText = page.locator('[data-wheel-large-text]');
+  await tabUntilFocused(page, largeText);
+  await page.keyboard.press('Enter');
+  await expect(largeText).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
   await expect(largeText).toHaveAttribute('aria-pressed', 'false');
 });
 
