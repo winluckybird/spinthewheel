@@ -1,6 +1,6 @@
 # 09: 无障碍与投屏打磨
 
-**Status:** claimed
+**Status:** resolved
 **Mode:** AFK
 **Blocked by:** 05 姓名转盘工具页与可复用模板
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -25,11 +25,11 @@
 
 ## Acceptance criteria
 
-- [ ] 仅用键盘可完成输入、旋转、重置与主要配置。
-- [ ] 结果变化可被屏幕阅读器感知，控件有清晰名称与状态。
-- [ ] 全屏与大字体模式可用，投屏时信息清晰可见。
-- [ ] 移动端视口下控件不溢出且可操作。
-- [ ] 项目仍可构建、运行和测试。
+- [x] 仅用键盘可完成输入、旋转、重置与主要配置。
+- [x] 结果变化可被屏幕阅读器感知，控件有清晰名称与状态。
+- [x] 全屏与大字体模式可用，投屏时信息清晰可见。
+- [x] 移动端视口下控件不溢出且可操作。
+- [x] 项目仍可构建、运行和测试。
 
 ## Testing strategy
 
@@ -44,3 +44,14 @@
 ## Definition of done
 
 - 验收标准全部通过；全量测试绿；无新增依赖；票状态改为 resolved。
+
+## Comments
+
+- 在共享 `Wheel` 组件与 `global.css` 中完成：3px `:focus-visible` 焦点环、44px 触控目标、`touch-action: manipulation`、全屏与 118% 大字体切换；所有工具页自动继承，无新增依赖、无新测试接缝。
+- 屏幕阅读器语义：转盘画布 `role="img"` 通过 `aria-describedby` 指向带 `id` 的结果区；结果区 `role="status"` + `aria-live="polite"` + `aria-atomic="true"`；Mute/Fullscreen/Large text 均有稳定名称与 `aria-pressed`。
+- `WheelEngine` 新增公开契约 `setLargeText`，在开启大字体时把 `spin-wheel` 的 `itemLabelFontSizeMax` 从 100 提到 130，使转盘画布文字同步放大，而非只放大页面 UI。
+- TDD 四个垂直切片：键盘焦点 → 语义播报 → 全屏/大字体 → 移动端，均先 RED 后 GREEN；最终本票 5 个 Playwright 用例，全量 E2E 49 passed、Vitest 9 passed。
+- `code-review`（固定点 `e28269a`）发现并已修复：切换按钮同时改文案与 `aria-pressed` 造成语义冲突（改为稳定名称）、全屏 API 不支持时按钮仍显示可用（禁用并 `aria-disabled`）、大字体未作用到画布标签（引擎扩字号）、键盘覆盖缺 No repeat/Remove winner/显示控件（补用例）、重复 pressed 更新与别名命名（提取 `setPressed` 并重命名）。
+- 本地验证：typecheck、Vitest（9 passed）、Playwright（49 passed）、build、license（LGPL 仅告警）、lint 0 全绿。
+- CI：`aa06463` 的 run #21 在 `npm run e2e` 失败（日志需登录，具体断言不可见）；审查修复提交 `297a2ac` 的 run #22 **Success**（1m15s）。最终以 #22 为准。
+- 票已 resolved。
