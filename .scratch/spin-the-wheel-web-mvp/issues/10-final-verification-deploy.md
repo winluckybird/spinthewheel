@@ -62,4 +62,9 @@
 - Lighthouse（生产 preview，临时 `npx`，未加入依赖）：首页 performance 98 / accessibility 100 / SEO 100，LCP 1.1s、CLS 0、TBT 140ms；姓名转盘页 performance/accessibility/SEO 均 100；两页 a11y/SEO 无失败审计。
 - 隐私/安全：源码无 `.env`、无 workflow secrets、无硬编码 GA ID；唯一外部脚本为同意后且 `PUBLIC_GA_MEASUREMENT_ID` 存在时才加载的 gtag.js；SW 仅缓存同源资源；`dist/` 无 `.node`/libvips/wasm/backend 产物；无数据库、账号、支付或服务端代码。
 - 生产预览冒烟：`npm run preview` 输出 14/14 URL 200（10 页面 + robots/sitemap/sw/manifest）。
-- 未完成：HITL 人工检查点——未提供 Cloudflare 账号、Pages 部署权限与生产发布授权，未执行 `wrangler pages deploy`，线上冒烟未做。`wrangler.toml` 已配置 `name = spin-the-wheel-web-mvp`、`pages_build_output_dir = dist`。票保持 `claimed`。
+- Cloudflare Pages 已由用户手动完成生产部署（Node 24，Production 配置 `PUBLIC_GA_MEASUREMENT_ID`，Preview 留空），线上 URL 为 `https://spin-the-wheel-web-mvp.pages.dev`。
+- 线上 HTTP/SEO 冒烟通过：14/14 URL 200；10 个页面 title/description/canonical/H1 均存在且唯一；sitemap 10 条全部指向正式域名；robots 指向正式 sitemap。
+- 线上 PWA 冒烟通过：5/5（manifest/图标、离线刷新、离线跨页转盘、未缓存路由回退、旧缓存清理、更新提示）。
+- 线上 GA 冒烟**未通过**：生产同意条未显示。线上 `analytics.*.js` 的测量 ID 编译为空字符串（`function a(){return``}`），证明 `PUBLIC_GA_MEASUREMENT_ID` 未在 Cloudflare Pages 生产构建中注入；因此无 gtag.js/collect 请求，隐私红线安全但 GA4 未生效。
+- 本地对照：临时设置 `PUBLIC_GA_MEASUREMENT_ID=G-TEST123456` 后重新构建，产物中正确出现该 ID；恢复无变量构建后产物不含测试 ID。说明代码无问题，需修正 Cloudflare Pages 生产环境变量或强制重新构建。
+- 待用户处理：确认 Production 环境变量确实作用于生产构建、值非空、变量设置后已触发全新构建（必要时清除构建缓存/重新部署），然后通知复测。票保持 `claimed`，验收标准 5 未通过。
