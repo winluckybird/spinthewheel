@@ -1,6 +1,6 @@
 # 09: 无障碍与投屏打磨
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Mode:** AFK
 **Blocked by:** 05 姓名转盘工具页与可复用模板
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)

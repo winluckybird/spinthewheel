@@ -1,1 +1,32 @@
 @import "tailwindcss";
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgb(29 78 216 / 0.2);
+}
+
+[data-wheel-root] :where(button, select, textarea, input):not([type='checkbox']) {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+html.wheel-large-text {
+  font-size: 118%;
+}
+
+[data-wheel-root]:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 2rem;
+  overflow: auto;
+  background: #ffffff;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  align-items: center;
+}
+
+[data-wheel-root]:fullscreen [data-wheel-canvas] {
+  max-height: 80vh;
+}

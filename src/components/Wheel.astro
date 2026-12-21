@@ -18,6 +18,7 @@ const {
   allowRemoveWinner = false,
 } = Astro.props;
 const initialOptionsText = optionsToText(initialOptions);
+const resultId = `${id}-result`;
 ---
 
 <section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
@@ -26,6 +27,7 @@ const initialOptionsText = optionsToText(initialOptions);
     class="aspect-square w-full rounded-lg border border-slate-200 bg-white"
     role="img"
     aria-label="Random selection wheel"
+    aria-describedby={resultId}
   ></div>
 
   <div class="flex flex-col gap-4">
@@ -65,7 +67,12 @@ const initialOptionsText = optionsToText(initialOptions);
       </select>
     </div>
 
-    <output data-wheel-result role="status" aria-live="polite" class="min-h-6 font-semibold">Choose options and spin</output>
+    <div role="group" aria-label="Display options" class="flex flex-wrap gap-2">
+      <button type="button" data-wheel-fullscreen aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Fullscreen</button>
+      <button type="button" data-wheel-large-text aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Large text</button>
+    </div>
+
+    <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-semibold">Choose options and spin</output>
     <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-amber-600"></p>
   </div>
 </section>
@@ -88,6 +95,8 @@ const initialOptionsText = optionsToText(initialOptions);
     const storageStatus = root.querySelector<HTMLElement>('[data-wheel-storage-status]');
     const noRepeatInput = root.querySelector<HTMLInputElement>('[data-wheel-no-repeat]');
     const removeWinnerButton = root.querySelector<HTMLButtonElement>('[data-wheel-remove-winner]');
+    const fullscreenButton = root.querySelector<HTMLButtonElement>('[data-wheel-fullscreen]');
+    const largeTextButton = root.querySelector<HTMLButtonElement>('[data-wheel-large-text]');
 
     const namespace = root.dataset.wheelStorageNamespace;
     if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
@@ -205,6 +214,28 @@ const initialOptionsText = optionsToText(initialOptions);
     themeSelect.addEventListener('change', () => {
       engine.setTheme(themeSelect!.value as WheelTheme);
       saveConfig();
+    });
+
+    if (fullscreenButton && typeof root.requestFullscreen === 'function') {
+      fullscreenButton.addEventListener('click', () => {
+        const active = document.fullscreenElement === root;
+        const action = active ? document.exitFullscreen() : root.requestFullscreen();
+        void action.catch(() => report('Fullscreen is unavailable in this browser.'));
+      });
+      document.addEventListener('fullscreenchange', () => {
+        const active = document.fullscreenElement === root;
+        fullscreenButton.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
+        fullscreenButton.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen');
+        fullscreenButton.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    largeTextButton?.addEventListener('click', () => {
+      const active = !document.documentElement.classList.contains('wheel-large-text');
+      document.documentElement.classList.toggle('wheel-large-text', active);
+      largeTextButton.textContent = active ? 'Standard text' : 'Large text';
+      largeTextButton.setAttribute('aria-label', active ? 'Standard text' : 'Large text');
+      largeTextButton.setAttribute('aria-pressed', String(active));
     });
 
     document.addEventListener('wheel:apply-config', (event) => {
