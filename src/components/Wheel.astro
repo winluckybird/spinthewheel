@@ -81,6 +81,7 @@ const resultId = `${id}-result`;
 <script>
   import { createWheelEngine, type WheelTheme } from '../lib/wheel-engine';
   import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
+  import { trackEvent } from '../lib/analytics';
 
   const PROMPT = 'Choose options and spin';
 
@@ -139,6 +140,7 @@ const resultId = `${id}-result`;
       resultOutput.textContent = spinResult.option.label;
       lastResultIndex = spinResult.index;
       playSound();
+      trackEvent('wheel_spin', { wheel_id: namespace });
     });
 
     function currentConfig(): WheelConfig {
@@ -228,7 +230,9 @@ const resultId = `${id}-result`;
         void action.catch(() => reportStorageWarning('Fullscreen is unavailable in this browser.'));
       });
       document.addEventListener('fullscreenchange', () => {
-        setPressed(fullscreenButton, document.fullscreenElement === root);
+        const active = document.fullscreenElement === root;
+        setPressed(fullscreenButton, active);
+        if (active) trackEvent('projector_mode', { enabled: true });
       });
     } else if (fullscreenButton) {
       fullscreenButton.disabled = true;

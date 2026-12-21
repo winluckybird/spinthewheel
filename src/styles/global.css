@@ -11,6 +11,12 @@
   touch-action: manipulation;
 }
 
+[data-consent-banner] button,
+[data-consent-settings] {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
 html.wheel-large-text {
   font-size: 118%;
 }

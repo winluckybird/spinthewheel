@@ -1,6 +1,6 @@
 # 08: GA4 分析
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Mode:** HITL
 **Blocked by:** 02 首页转盘可旋转
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
