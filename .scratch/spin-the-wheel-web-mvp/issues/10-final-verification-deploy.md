@@ -1,6 +1,6 @@
 # 10: 全量验收与部署
 
-**Status:** ready-for-agent
+**Status:** claimed
 **Mode:** HITL
 **Blocked by:** 03 本地保存名单, 04 URL 分享与 JSON 导入导出, 06 其余预设工具页与 SEO 基础, 07 PWA 安装与离线, 08 GA4 分析, 09 无障碍与投屏打磨
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -25,12 +25,12 @@
 
 ## Acceptance criteria
 
-- [ ] 类型检查、Vitest 全量、Playwright 冒烟全部通过。
-- [ ] 03/04/06/07/08/09 的验收标准均已满足。
-- [ ] SEO 与 Lighthouse 复核无阻断项。
-- [ ] 隐私与安全复核通过；无数据库、账号、支付或后端服务。
+- [x] 类型检查、Vitest 全量、Playwright 冒烟全部通过。
+- [x] 03/04/06/07/08/09 的验收标准均已满足。
+- [x] SEO 与 Lighthouse 复核无阻断项。
+- [x] 隐私与安全复核通过；无数据库、账号、支付或后端服务。
 - [ ] 生产产物已部署到 Cloudflare Pages，线上冒烟通过。
-- [ ] 项目仍可构建、运行和测试。
+- [x] 项目仍可构建、运行和测试。
 
 ## Testing strategy
 
@@ -53,3 +53,13 @@
 ## Definition of done
 
 - 全部验收标准通过；生产部署完成；票状态改为 resolved。
+
+## Comments
+
+- 前置票 01–09 全部 `resolved`；依赖无环且已满足。
+- 全量检查：typecheck、Vitest 12 passed、Playwright 54 passed、build、license、lint 全绿。全量 E2E 曾出现一次偶发抖动：撤回同意用例用“结果文本必须变化”断言，随机可能再次抽到同一结果；已改为按动画时长等待后断言无新 GA collect 事件，复跑 54 passed。
+- SEO：生产产物 `dist/` 含 10 个页面、sitemap、robots、manifest、sw.js；首页与工具页均静态输出 h1/title/description/canonical；sitemap 列出 10 个页面，robots 指向 sitemap，内链由 E2E 覆盖。注意 `astro.config.mjs` 中 `site` 仍为占位 Pages 域名 `https://spin-the-wheel-web-mvp.pages.dev`，若使用自定义域名需在发布前更新。
+- Lighthouse（生产 preview，临时 `npx`，未加入依赖）：首页 performance 98 / accessibility 100 / SEO 100，LCP 1.1s、CLS 0、TBT 140ms；姓名转盘页 performance/accessibility/SEO 均 100；两页 a11y/SEO 无失败审计。
+- 隐私/安全：源码无 `.env`、无 workflow secrets、无硬编码 GA ID；唯一外部脚本为同意后且 `PUBLIC_GA_MEASUREMENT_ID` 存在时才加载的 gtag.js；SW 仅缓存同源资源；`dist/` 无 `.node`/libvips/wasm/backend 产物；无数据库、账号、支付或服务端代码。
+- 生产预览冒烟：`npm run preview` 输出 14/14 URL 200（10 页面 + robots/sitemap/sw/manifest）。
+- 未完成：HITL 人工检查点——未提供 Cloudflare 账号、Pages 部署权限与生产发布授权，未执行 `wrangler pages deploy`，线上冒烟未做。`wrangler.toml` 已配置 `name = spin-the-wheel-web-mvp`、`pages_build_output_dir = dist`。票保持 `claimed`。
