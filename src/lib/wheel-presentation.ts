@@ -1,4 +1,4 @@
-import type { WheelTheme } from './wheel-engine';
+import type { WheelOption, WheelTheme } from './wheel-engine';
 
 export const WHEEL_LABEL_FONT = 'Inter, system-ui, sans-serif';
 export const WHEEL_BASE_CANVAS_SIZE = 500;
@@ -91,4 +91,20 @@ export function resolveWheelLabelFont(element: Element | null): string {
   if (!element || typeof getComputedStyle !== 'function') return WHEEL_LABEL_FONT;
   const token = getComputedStyle(element).getPropertyValue('--font-body').trim();
   return token || WHEEL_LABEL_FONT;
+}
+
+export function formatWheelA11ySummary(
+  options: readonly WheelOption[],
+  currentIndex: number | null,
+): string {
+  const list = options.length > 0
+    ? options.map((option, index) => `${index + 1}. ${option.label}`).join(', ')
+    : 'none';
+  const validIndex = currentIndex !== null && Number.isInteger(currentIndex) && currentIndex >= 0 && currentIndex < options.length
+    ? currentIndex
+    : null;
+  const current = validIndex !== null
+    ? `${validIndex + 1} of ${options.length} (${options[validIndex].label})`
+    : 'none';
+  return `Wheel options: ${list}. Current index: ${current}. Press Ctrl+Enter to spin.`;
 }
