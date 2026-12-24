@@ -68,6 +68,43 @@ const resultId = `${id}-result`;
       </select>
     </div>
 
+    <fieldset class="grid grid-cols-2 gap-2">
+      <legend class="mb-1 text-sm font-medium">Spin behavior</legend>
+      <div>
+        <label class="mb-1 block text-sm font-medium" for={`${id}-spin-duration`}>Duration</label>
+        <select id={`${id}-spin-duration`} data-wheel-spin-duration class="field-control w-full min-w-0 p-2">
+          <option value="1000" selected>1 s</option>
+          <option value="2000">2 s</option>
+          <option value="3000">3 s</option>
+          <option value="5000">5 s</option>
+        </select>
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-medium" for={`${id}-spin-revolutions`}>Revolutions</label>
+        <select id={`${id}-spin-revolutions`} data-wheel-spin-revolutions class="field-control w-full min-w-0 p-2">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-medium" for={`${id}-spin-easing`}>Easing</label>
+        <select id={`${id}-spin-easing`} data-wheel-spin-easing class="field-control w-full min-w-0 p-2">
+          <option value="smooth" selected>Smooth</option>
+          <option value="linear">Linear</option>
+          <option value="dramatic">Dramatic</option>
+        </select>
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-medium" for={`${id}-spin-direction`}>Direction</label>
+        <select id={`${id}-spin-direction`} data-wheel-spin-direction class="field-control w-full min-w-0 p-2">
+          <option value="1" selected>Clockwise</option>
+          <option value="-1">Counter-clockwise</option>
+        </select>
+      </div>
+    </fieldset>
+
     <div role="group" aria-label="Display options" class="flex flex-wrap gap-2">
       <button type="button" data-wheel-fullscreen aria-pressed="false" class="btn-secondary px-3 py-2">Fullscreen</button>
       <button type="button" data-wheel-large-text aria-pressed="false" class="btn-secondary px-3 py-2">Large text</button>
@@ -79,7 +116,13 @@ const resultId = `${id}-result`;
 </section>
 
 <script>
-  import { createWheelEngine, type WheelTheme } from '../lib/wheel-engine';
+  import {
+    createWheelEngine,
+    DEFAULT_SPIN_BEHAVIOR,
+    type SpinDirection,
+    type SpinEasing,
+    type WheelTheme,
+  } from '../lib/wheel-engine';
   import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
   import { trackEvent } from '../lib/analytics';
 
@@ -93,6 +136,10 @@ const resultId = `${id}-result`;
     const spinButton = root.querySelector<HTMLButtonElement>('[data-wheel-spin]');
     const muteButton = root.querySelector<HTMLButtonElement>('[data-wheel-mute]');
     const themeSelect = root.querySelector<HTMLSelectElement>('[data-wheel-theme]');
+    const spinDurationSelect = root.querySelector<HTMLSelectElement>('[data-wheel-spin-duration]');
+    const spinRevolutionsSelect = root.querySelector<HTMLSelectElement>('[data-wheel-spin-revolutions]');
+    const spinEasingSelect = root.querySelector<HTMLSelectElement>('[data-wheel-spin-easing]');
+    const spinDirectionSelect = root.querySelector<HTMLSelectElement>('[data-wheel-spin-direction]');
     const result = root.querySelector<HTMLElement>('[data-wheel-result]');
     const storageStatus = root.querySelector<HTMLElement>('[data-wheel-storage-status]');
     const noRepeatInput = root.querySelector<HTMLInputElement>('[data-wheel-no-repeat]');
@@ -113,9 +160,20 @@ const resultId = `${id}-result`;
     let muted = false;
     let audioContext: AudioContext | null = null;
     let lastResultIndex: number | null = null;
+    let spinning = false;
+    let pointerDown: { x: number; y: number } | null = null;
 
     function setPressed(button: HTMLButtonElement | null, active: boolean): void {
       button?.setAttribute('aria-pressed', String(active));
+    }
+
+    function syncSpinBehavior(): void {
+      engine.setSpinBehavior({
+        duration: Number(spinDurationSelect?.value ?? DEFAULT_SPIN_BEHAVIOR.duration),
+        revolutions: Number(spinRevolutionsSelect?.value ?? DEFAULT_SPIN_BEHAVIOR.revolutions),
+        easing: (spinEasingSelect?.value ?? DEFAULT_SPIN_BEHAVIOR.easing) as SpinEasing,
+        direction: Number(spinDirectionSelect?.value ?? DEFAULT_SPIN_BEHAVIOR.direction) as SpinDirection,
+      });
     }
 
     function reportStorageWarning(warning?: string): void {
@@ -137,6 +195,7 @@ const resultId = `${id}-result`;
     }
 
     engine.subscribe((spinResult) => {
+      spinning = false;
       resultOutput.textContent = spinResult.option.label;
       lastResultIndex = spinResult.index;
       playSound();
@@ -185,10 +244,29 @@ const resultId = `${id}-result`;
       if (namespace !== 'home') trackEvent('preset_select', { preset_id: namespace });
     }
 
+    function spinWheel(): void {
+      if (spinning) return;
+      if (engine.getOptions().length === 0) {
+        resetSelection();
+        return;
+      }
+      spinning = true;
+      try {
+        engine.spin();
+      } catch {
+        spinning = false;
+      }
+    }
+
+    for (const control of [spinDurationSelect, spinRevolutionsSelect, spinEasingSelect, spinDirectionSelect]) {
+      control?.addEventListener('change', syncSpinBehavior);
+    }
+
     const loaded = storage.load();
     reportStorageWarning(loaded.warning);
     if (loaded.value) applyStoredState(loaded.value);
     syncOptions();
+    syncSpinBehavior();
     applyTheme(themeSelect!.value as WheelTheme);
 
     applyButton.addEventListener('click', applyOptions);
@@ -198,12 +276,26 @@ const resultId = `${id}-result`;
       applyOptions();
     });
 
-    spinButton.addEventListener('click', () => {
-      if (engine.getOptions().length === 0) {
-        resetSelection();
-        return;
+    spinButton.addEventListener('click', spinWheel);
+
+    canvas.addEventListener('pointerdown', (event) => {
+      pointerDown = { x: event.clientX, y: event.clientY };
+    });
+    canvas.addEventListener('click', (event) => {
+      if (pointerDown) {
+        const distance = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
+        pointerDown = null;
+        if (distance > 6) return;
       }
-      engine.spin();
+      spinWheel();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (!event.ctrlKey || event.key !== 'Enter' || event.repeat) return;
+      const roots = document.querySelectorAll('[data-wheel-root]');
+      if (roots.length > 1 && !root.contains(document.activeElement)) return;
+      event.preventDefault();
+      spinWheel();
     });
 
     noRepeatInput?.addEventListener('change', () => {

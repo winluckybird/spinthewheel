@@ -14,12 +14,54 @@ export interface SpinResult {
 }
 
 export type ResultListener = (result: SpinResult) => void;
+export type SpinEasing = 'smooth' | 'linear' | 'dramatic';
+export type SpinDirection = 1 | -1;
+
+export interface SpinBehavior {
+  duration: number;
+  revolutions: number;
+  easing: SpinEasing;
+  direction: SpinDirection;
+}
+
+export const DEFAULT_SPIN_BEHAVIOR: SpinBehavior = {
+  duration: 1000,
+  revolutions: 2,
+  easing: 'smooth',
+  direction: 1,
+};
+
+export const SPIN_EASINGS: Record<SpinEasing, (n: number) => number> = {
+  smooth: (n) => Math.sin((n * Math.PI) / 2),
+  linear: (n) => n,
+  dramatic: (n) => 1 - (1 - n) ** 4,
+};
+
+export function normalizeSpinBehavior(behavior: Partial<SpinBehavior> = {}): SpinBehavior {
+  const duration = Number.isFinite(behavior.duration)
+    ? Math.min(5000, Math.max(0, behavior.duration!))
+    : DEFAULT_SPIN_BEHAVIOR.duration;
+  const revolutions = Number.isFinite(behavior.revolutions)
+    ? Math.min(5, Math.max(0, behavior.revolutions!))
+    : DEFAULT_SPIN_BEHAVIOR.revolutions;
+  const easing = behavior.easing !== undefined && behavior.easing in SPIN_EASINGS
+    ? behavior.easing
+    : DEFAULT_SPIN_BEHAVIOR.easing;
+  const direction: SpinDirection = behavior.direction === -1 ? -1 : 1;
+  return { duration, revolutions, easing, direction };
+}
+
+export function resolveSpinBehavior(behavior: SpinBehavior, reducedMotion: boolean): SpinBehavior {
+  return reducedMotion ? { ...behavior, duration: 0, revolutions: 0 } : behavior;
+}
 
 export interface WheelEngine {
   setOptions(options: WheelOption[]): void;
   getOptions(): readonly WheelOption[];
   setNoRepeat(enabled: boolean): void;
   removeOption(index: number): void;
+  setSpinBehavior(behavior: Partial<SpinBehavior>): void;
+  getSpinBehavior(): SpinBehavior;
   spin(): SpinResult;
   subscribe(listener: ResultListener): () => void;
   setTheme(theme: WheelTheme): void;
@@ -31,6 +73,8 @@ export interface WheelEngineConfig {
   random?: RandomSource;
   container?: HTMLElement;
   theme?: WheelTheme;
+  spinBehavior?: Partial<SpinBehavior>;
+  reducedMotion?: boolean;
 }
 
 export const WHEEL_THEMES: Record<WheelTheme, { backgrounds: string[]; labelColors: string[] }> = {
@@ -91,6 +135,13 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   let pendingSpinResult: SpinResult | null = null;
   let noRepeat = false;
   let drawnIndices = new Set<number>();
+  let spinBehavior = normalizeSpinBehavior(config.spinBehavior);
+
+  function reducedMotionEnabled(): boolean {
+    if (config.reducedMotion !== undefined) return config.reducedMotion;
+    const view = config.container?.ownerDocument.defaultView ?? (typeof window !== 'undefined' ? window : null);
+    return Boolean(view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  }
 
   function syncPalette(theme: WheelTheme): void {
     if (!wheel) return;
@@ -189,11 +240,29 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       const result: SpinResult = { index, option: options[index] };
       if (wheel) {
         pendingSpinResult = result;
-        wheel.spinToItem(index, 900, true, 2, 1);
+        const effective = resolveSpinBehavior(spinBehavior, reducedMotionEnabled());
+        wheel.spinToItem(
+          index,
+          effective.duration,
+          true,
+          effective.revolutions,
+          effective.direction,
+          SPIN_EASINGS[effective.easing],
+        );
       } else {
         emit(result);
       }
       return result;
+    },
+
+    setSpinBehavior(behavior): void {
+      assertActive();
+      spinBehavior = normalizeSpinBehavior({ ...spinBehavior, ...behavior });
+    },
+
+    getSpinBehavior(): SpinBehavior {
+      assertActive();
+      return { ...spinBehavior };
     },
 
     subscribe(listener): () => void {
