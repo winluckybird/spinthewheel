@@ -1,5 +1,6 @@
 ---
 import type { WheelOption } from '../lib/wheel-engine';
+import { formatWheelA11ySummary } from '../lib/wheel-presentation';
 import { DEFAULT_WHEEL_NAME, optionsToText } from '../lib/wheel-storage';
 
 interface Props {
@@ -34,12 +35,20 @@ const resultId = `${id}-result`;
     role="img"
     aria-label="Random selection wheel"
     aria-describedby={resultId}
+    aria-details={`${id}-a11y-summary`}
   >
     <div data-wheel-pointer aria-hidden="true">
       <span data-wheel-pointer-tip></span>
     </div>
     <div data-wheel-confetti aria-hidden="true"></div>
   </div>
+  <div
+    id={`${id}-a11y-summary`}
+    data-wheel-a11y-summary
+    aria-live="polite"
+    aria-atomic="true"
+    class="sr-only"
+  >{formatWheelA11ySummary(initialOptions, null)}</div>
 
   <div class="flex flex-col gap-4" data-wheel-controls>
     <div>
@@ -190,6 +199,7 @@ const resultId = `${id}-result`;
     type WheelTheme,
   } from '../lib/wheel-engine';
   import { displayWeight, parseImportedOptions, setOptionWeight } from '../lib/wheel-import';
+  import { formatWheelA11ySummary } from '../lib/wheel-presentation';
   import {
     applyActionMode,
     formatAccumulationCounts,
@@ -215,10 +225,13 @@ const resultId = `${id}-result`;
   import { trackEvent } from '../lib/analytics';
 
   const PROMPT = 'Choose options and spin';
+  const NO_REPEAT_RESET_NOTICE = 'New round: all options drawn.';
+  const ELIMINATION_RESET_NOTICE = 'Elimination round reset — all options restored.';
 
   document.querySelectorAll<HTMLElement>('[data-wheel-root]').forEach((root) => {
     const optionsInput = root.querySelector<HTMLTextAreaElement>('[data-wheel-options]');
     const canvas = root.querySelector<HTMLElement>('[data-wheel-canvas]');
+    const a11ySummary = root.querySelector<HTMLElement>('[data-wheel-a11y-summary]');
     const confetti = root.querySelector<HTMLElement>('[data-wheel-confetti]');
     const historyList = root.querySelector<HTMLUListElement>('[data-wheel-history-list]');
     const historyEmpty = root.querySelector<HTMLElement>('[data-wheel-history-empty]');
@@ -272,11 +285,19 @@ const resultId = `${id}-result`;
     function syncPointerAngle(): void {
       canvas!.style.setProperty('--wheel-pointer-angle', `${engine.getPointerAngle()}deg`);
     }
+    function renderA11ySummary(): void {
+      if (!a11ySummary) return;
+      const current = engine.getOptions();
+      const index = lastResultLabel === null ? -1 : current.findIndex((option) => option.label === lastResultLabel);
+      a11ySummary.textContent = formatWheelA11ySummary(current, index < 0 ? null : index);
+    }
     syncPointerAngle();
     let muted = false;
     let largeText = false;
     let audioContext: AudioContext | null = null;
     let lastResultIndex: number | null = null;
+    let lastResultLabel: string | null = null;
+    let pendingRoundReset = false;
     let confettiTimer = 0;
     const recentResults: { label: string; count: number }[] = [];
     let spinning = false;
@@ -475,13 +496,20 @@ const resultId = `${id}-result`;
     }
 
     engine.onCurrentIndexChange(() => playTick());
+    engine.onRoundReset(() => {
+      pendingRoundReset = true;
+    });
 
     engine.subscribe((spinResult) => {
       syncPointerAngle();
       spinning = false;
-      resultOutput.textContent = spinResult.option.label;
+      resultOutput.textContent = pendingRoundReset
+        ? `${NO_REPEAT_RESET_NOTICE} ${spinResult.option.label}`
+        : spinResult.option.label;
+      pendingRoundReset = false;
       resultOutput.setAttribute('data-winner', 'true');
       lastResultIndex = spinResult.index;
+      lastResultLabel = spinResult.option.label;
       recordResult(spinResult.option.label);
       launchConfetti();
       speakResult(spinResult.option.label);
@@ -503,6 +531,7 @@ const resultId = `${id}-result`;
         winCounts = transition.counts;
       }
       renderModeStatus();
+      renderA11ySummary();
     });
 
     window.addEventListener('pagehide', releaseAudio);
@@ -565,6 +594,7 @@ const resultId = `${id}-result`;
 
     function syncOptions(): void {
       engine.setOptions(parseOptionsText(optionsInput!.value));
+      renderA11ySummary();
     }
 
     function applyTheme(theme: WheelTheme): void {
@@ -595,7 +625,10 @@ const resultId = `${id}-result`;
       resultOutput.textContent = PROMPT;
       resultOutput.removeAttribute('data-winner');
       lastResultIndex = null;
+      lastResultLabel = null;
+      pendingRoundReset = false;
       clearConfetti();
+      renderA11ySummary();
     }
 
     function applyOptions(): void {
@@ -747,8 +780,10 @@ const resultId = `${id}-result`;
       engine.setOptions(restored);
       optionsInput!.value = optionsToText(restored);
       resetSelection();
+      resultOutput.textContent = `${ELIMINATION_RESET_NOTICE} ${PROMPT}`;
       renderWeights();
       renderModeStatus();
+      renderA11ySummary();
       saveConfig();
     });
 
@@ -774,6 +809,7 @@ const resultId = `${id}-result`;
       engine.setOptions(next);
       optionsInput!.value = optionsToText(next);
       renderWeights();
+      renderA11ySummary();
       saveConfig();
     });
 

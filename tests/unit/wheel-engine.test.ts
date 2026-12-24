@@ -127,4 +127,23 @@ describe('WheelEngine public contract', () => {
     expect(engine.spin()).toEqual({ index: 0, option: options[0] });
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  it('signals a no-repeat round reset only when all options have been drawn', () => {
+    const onRoundReset = vi.fn();
+    const engine = createWheelEngine({ random: () => 0 });
+    engine.setOptions([{ label: 'Alice' }, { label: 'Bob' }]);
+    engine.setNoRepeat(true);
+    engine.onRoundReset(onRoundReset);
+
+    engine.spin();
+    engine.spin();
+    expect(onRoundReset).not.toHaveBeenCalled();
+
+    expect(engine.spin().option.label).toBe('Alice');
+    expect(onRoundReset).toHaveBeenCalledTimes(1);
+
+    engine.setNoRepeat(false);
+    engine.spin();
+    expect(onRoundReset).toHaveBeenCalledTimes(1);
+  });
 });

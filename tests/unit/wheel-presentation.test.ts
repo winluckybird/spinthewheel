@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createSectorPalette,
+  formatWheelA11ySummary,
   formatWheelLabel,
   LARGE_TEXT_MIN_LABEL_FONT_SIZE,
   MIN_LABEL_FONT_SIZE,
@@ -88,5 +89,29 @@ describe('Wheel label font resolution', () => {
   it('falls back to the self-hosted Inter stack matching --font-body', () => {
     expect(WHEEL_LABEL_FONT).toContain('Inter');
     expect(resolveWheelLabelFont(null)).toBe(WHEEL_LABEL_FONT);
+  });
+});
+
+describe('Wheel assistive-technology summary', () => {
+  const options = [{ label: 'Alice' }, { label: 'Bob' }, { label: 'Charlie' }];
+
+  it('exposes numbered options and the current index with its label', () => {
+    expect(formatWheelA11ySummary(options, 1)).toBe(
+      'Wheel options: 1. Alice, 2. Bob, 3. Charlie. Current index: 2 of 3 (Bob). Press Ctrl+Enter to spin.',
+    );
+  });
+
+  it('reports no current index before the first spin and when no options remain', () => {
+    expect(formatWheelA11ySummary(options, null)).toBe(
+      'Wheel options: 1. Alice, 2. Bob, 3. Charlie. Current index: none. Press Ctrl+Enter to spin.',
+    );
+    expect(formatWheelA11ySummary([], null)).toBe(
+      'Wheel options: none. Current index: none. Press Ctrl+Enter to spin.',
+    );
+  });
+
+  it('ignores out-of-range indices so the exposed index always matches a real option', () => {
+    expect(formatWheelA11ySummary(options, 9)).toContain('Current index: none.');
+    expect(formatWheelA11ySummary(options, -1)).toContain('Current index: none.');
   });
 });

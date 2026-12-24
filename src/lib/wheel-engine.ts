@@ -23,6 +23,7 @@ export interface SpinResult {
 
 export type ResultListener = (result: SpinResult) => void;
 export type CurrentIndexListener = (index: number) => void;
+export type RoundResetListener = () => void;
 export type SpinEasing = 'smooth' | 'linear' | 'dramatic';
 export type SpinDirection = 1 | -1;
 
@@ -75,6 +76,7 @@ export interface WheelEngine {
   spin(): SpinResult;
   subscribe(listener: ResultListener): () => void;
   onCurrentIndexChange(listener: CurrentIndexListener): () => void;
+  onRoundReset(listener: RoundResetListener): () => void;
   setTheme(theme: WheelTheme): void;
   setLargeText(enabled: boolean): void;
   destroy(): void;
@@ -143,6 +145,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   let options: WheelOption[] = [];
   const listeners = new Set<ResultListener>();
   const indexListeners = new Set<CurrentIndexListener>();
+  const roundResetListeners = new Set<RoundResetListener>();
   let destroyed = false;
   let pendingSpinResult: SpinResult | null = null;
   let noRepeat = false;
@@ -221,14 +224,19 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     if (options.length === 0) throw new Error('Cannot spin without options');
 
     let candidates = options.map((_, index) => index).filter((index) => !drawnIndices.has(index));
+    let resetRound = false;
     if (candidates.length === 0) {
       drawnIndices.clear();
       candidates = options.map((_, index) => index);
+      resetRound = noRepeat;
     }
 
     const weights = candidates.map((index) => Math.max(0, options[index].weight ?? 1));
     const index = candidates[weightedPickIndex(weights, random)]!;
     if (noRepeat) drawnIndices.add(index);
+    if (resetRound) {
+      for (const listener of roundResetListeners) listener();
+    }
     return index;
   }
 
@@ -254,6 +262,8 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       assertActive();
       noRepeat = enabled;
       drawnIndices.clear();
+      // Disable pointer drag so no-repeat picks stay routed through pickIndex();
+      // canvas click, Space/Enter on Spin and Ctrl+Enter remain fully interactive.
       if (wheel) wheel.isInteractive = !enabled;
     },
 
@@ -315,6 +325,12 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       return () => indexListeners.delete(listener);
     },
 
+    onRoundReset(listener): () => void {
+      assertActive();
+      roundResetListeners.add(listener);
+      return () => roundResetListeners.delete(listener);
+    },
+
     setTheme(theme): void {
       assertActive();
       currentTheme = theme;
@@ -331,6 +347,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     destroy(): void {
       listeners.clear();
       indexListeners.clear();
+      roundResetListeners.clear();
       options = [];
       wheel?.remove();
       wheel = null;
