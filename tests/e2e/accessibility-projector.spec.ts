@@ -1,12 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-async function tabUntilFocused(page: Page, locator: Locator): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await page.keyboard.press('Tab');
-    if (await locator.evaluate((element) => element === document.activeElement)) return;
-  }
-  throw new Error('Target control was not reachable by keyboard');
-}
+import { expect, test } from '@playwright/test';
+import { tabUntilFocused } from './support/helpers';
 
 test('keyboard user can apply, spin, reset, and change theme with a visible focus ring', async ({ page }) => {
   await page.goto('/en/');

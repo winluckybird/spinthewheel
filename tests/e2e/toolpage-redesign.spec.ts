@@ -1,49 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const copy: Record<string, string> = JSON.parse(
-  readFileSync(new URL('../../src/content/copy/en.json', import.meta.url), 'utf8'),
-);
-
-function copyText(key: string): string {
-  const value = copy[key];
-  if (!value) throw new Error(`Missing copy key: ${key}`);
-  return value;
-}
+import { readdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { copyText, DARK, expectStyles, LIGHT, selectDark, styles } from './support/helpers';
 
 const TOOL_SLUGS = readdirSync(new URL('../../src/content/presets/', import.meta.url))
   .filter((name) => name.endsWith('.json'))
   .map((name) => name.replace(/\.json$/, ''))
   .sort();
-
-const LIGHT = {
-  card: 'rgb(255, 255, 255)',
-  cardForeground: 'rgb(154, 52, 18)',
-  border: 'rgb(254, 215, 170)',
-  mutedForeground: 'rgb(71, 85, 105)',
-};
-
-const DARK = {
-  card: 'rgb(22, 32, 50)',
-  cardForeground: 'rgb(241, 245, 249)',
-  border: 'rgb(51, 65, 85)',
-  mutedForeground: 'rgb(203, 213, 225)',
-};
-
-async function styles(locator: Locator, properties: readonly string[]): Promise<Record<string, string>> {
-  return locator.evaluate((element, names) => {
-    const computed = getComputedStyle(element);
-    return Object.fromEntries(names.map((name) => [name, computed.getPropertyValue(name)]));
-  }, properties);
-}
-
-async function expectStyles(locator: Locator, expected: Record<string, string>): Promise<void> {
-  await expect.poll(async () => styles(locator, Object.keys(expected))).toEqual(expected);
-}
-
-async function selectDark(page: Page): Promise<void> {
-  await page.getByLabel('Theme').selectOption('dark');
-}
 
 test('every tool page renders the tool-first order without home-only sections', async ({ page }) => {
   expect(TOOL_SLUGS).toHaveLength(9);

@@ -1,31 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const copy: Record<string, string> = JSON.parse(
-  readFileSync(new URL('../../src/content/copy/en.json', import.meta.url), 'utf8'),
-);
-
-function copyText(key: string): string {
-  const value = copy[key];
-  if (!value) throw new Error(`Missing copy key: ${key}`);
-  return value;
-}
-
-const LIGHT = {
-  card: 'rgb(255, 255, 255)',
-  cardForeground: 'rgb(154, 52, 18)',
-  border: 'rgb(254, 215, 170)',
-  muted: 'rgb(241, 240, 240)',
-  mutedForeground: 'rgb(71, 85, 105)',
-};
-
-const DARK = {
-  card: 'rgb(22, 32, 50)',
-  cardForeground: 'rgb(241, 245, 249)',
-  border: 'rgb(51, 65, 85)',
-  muted: 'rgb(30, 41, 59)',
-  mutedForeground: 'rgb(203, 213, 225)',
-};
+import { expect, test } from '@playwright/test';
+import { copyText, DARK, expectStyles, LIGHT, selectDark, styles, tabUntilFocused } from './support/helpers';
 
 const USAGE_STEP_KEYS = ['home.usage.step1', 'home.usage.step2', 'home.usage.step3'] as const;
 
@@ -37,21 +11,6 @@ const FAQ_ENTRIES = [
   { slug: 'no-repeat', questionKey: 'home.faq.no-repeat.q', answerKey: 'home.faq.no-repeat.a' },
   { slug: 'accessibility', questionKey: 'home.faq.accessibility.q', answerKey: 'home.faq.accessibility.a' },
 ] as const;
-
-async function styles(locator: Locator, properties: readonly string[]): Promise<Record<string, string>> {
-  return locator.evaluate((element, names) => {
-    const computed = getComputedStyle(element);
-    return Object.fromEntries(names.map((name) => [name, computed.getPropertyValue(name)]));
-  }, properties);
-}
-
-async function expectStyles(locator: Locator, expected: Record<string, string>): Promise<void> {
-  await expect.poll(async () => styles(locator, Object.keys(expected))).toEqual(expected);
-}
-
-async function selectDark(page: Page): Promise<void> {
-  await page.getByLabel('Theme').selectOption('dark');
-}
 
 test('home presents the tool-first section order', async ({ page }) => {
   await page.goto('/en/');
@@ -85,10 +44,7 @@ test('home keeps a compact header and static SEO metadata', async ({ page }) => 
   await expect(page.locator('main > header h1')).toHaveText(copyText('home.title'));
   await expect(page.locator('main > header p')).toHaveText(description);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    'https://spin-the-wheel-web-mvp.pages.dev/en/',
-  );
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /^https:\/\/[^/]+\/en\/$/);
   await expectStyles(page.locator('main > header p'), { color: LIGHT.mutedForeground });
 });
 
@@ -132,11 +88,7 @@ test('FAQ opens and closes from the keyboard with a visible focus ring', async (
   const summary = item.locator('summary');
   const answer = item.locator('p');
 
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    await page.keyboard.press('Tab');
-    if (await summary.evaluate((element) => element === document.activeElement)) break;
-  }
-  await expect(summary).toBeFocused();
+  await tabUntilFocused(page, summary);
   const focus = await styles(summary, ['outline-style', 'outline-width']);
   expect(focus['outline-style']).not.toBe('none');
   expect(Number.parseFloat(focus['outline-width'])).toBeGreaterThanOrEqual(2);

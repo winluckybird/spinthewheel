@@ -21,3 +21,4 @@
 - 各区块引用设计系统 token（`card-surface`、`mt-xl`、`p-lg`、`mt-sm`、`mt-lg`、`text-muted-foreground`、`font-heading`）；标题与段落颜色在明暗两态下取 `card-foreground` / `muted-foreground`。
 - TDD：新增 `tests/e2e/toolpage-redesign.spec.ts` 5 个页面级用例（9 页 tool-first 顺序与无 FAQ/How to use、共享文案与预设正文、明暗 token 卡片、禁用 JS 静态正文可见、375/768/1024/1440 无横向溢出），先确认 4 failed / 1 passed 的 RED，再实现转 GREEN。
 - 现有 `preset-tool-pages.spec.ts` 继续覆盖每页独立 Title/Description/H1/Canonical/OG 与静态正文；全量验证（含 `CI=1`）：typecheck、Vitest 16 passed、check:licenses、build、Playwright 89 passed 全绿；无新增依赖。
+- code-review（固定点 `064e7de`）：发现并修复两处 Standards 轴问题——三个新 spec 重复定义样式读取、主题切换、文案读取、Tab 焦点辅助与 token 期望值（违反 `CODING_STANDARDS.md` 的共享辅助/跨文件复制规则），已抽取到 `tests/e2e/support/helpers.ts` 并复用既有 accessibility 的 Tab 辅助；首页 canonical 断言硬编码生产域名（违反「不硬编码 host」规则），改为 host-agnostic 正则。Spec 轴无缺失；修复后全量验证 typecheck、Vitest 16、check:licenses、build、Playwright 89 全绿。

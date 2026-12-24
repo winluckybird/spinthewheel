@@ -1,48 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { E2E_MEASUREMENT_ID_GLOBAL } from '../../src/lib/analytics';
-
-const LIGHT = {
-  accent: 'rgb(37, 99, 235)',
-  onAccent: 'rgb(255, 255, 255)',
-  card: 'rgb(255, 255, 255)',
-  cardForeground: 'rgb(154, 52, 18)',
-  border: 'rgb(254, 215, 170)',
-  background: 'rgb(255, 247, 237)',
-  primary: 'rgb(249, 115, 22)',
-  onPrimary: 'rgb(15, 23, 42)',
-  muted: 'rgb(241, 240, 240)',
-  mutedForeground: 'rgb(71, 85, 105)',
-  ring: 'rgb(29, 78, 216)',
-};
-
-const DARK = {
-  accent: 'rgb(37, 99, 235)',
-  onAccent: 'rgb(255, 255, 255)',
-  card: 'rgb(22, 32, 50)',
-  cardForeground: 'rgb(241, 245, 249)',
-  border: 'rgb(51, 65, 85)',
-  background: 'rgb(11, 18, 32)',
-  primary: 'rgb(251, 146, 60)',
-  onPrimary: 'rgb(11, 18, 32)',
-  muted: 'rgb(30, 41, 59)',
-  mutedForeground: 'rgb(203, 213, 225)',
-  ring: 'rgb(96, 165, 250)',
-};
-
-async function styles(locator: Locator, properties: readonly string[]): Promise<Record<string, string>> {
-  return locator.evaluate((element, names) => {
-    const computed = getComputedStyle(element);
-    return Object.fromEntries(names.map((name) => [name, computed.getPropertyValue(name)]));
-  }, properties);
-}
-
-async function expectStyles(locator: Locator, expected: Record<string, string>): Promise<void> {
-  await expect.poll(async () => styles(locator, Object.keys(expected))).toEqual(expected);
-}
-
-async function selectDark(page: Page): Promise<void> {
-  await page.getByLabel('Theme').selectOption('dark');
-}
+import { DARK, expectStyles, LIGHT, selectDark, styles } from './support/helpers';
 
 function expectTransitionDurations(style: string): void {
   const durations = style.split(',').map((value) => Number.parseFloat(value.trim()));
