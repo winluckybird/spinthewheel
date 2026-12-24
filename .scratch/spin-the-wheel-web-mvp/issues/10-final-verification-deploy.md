@@ -68,3 +68,4 @@
 - 线上 GA 冒烟**未通过**：生产同意条未显示。线上 `analytics.*.js` 的测量 ID 编译为空字符串（`function a(){return``}`），证明 `PUBLIC_GA_MEASUREMENT_ID` 未在 Cloudflare Pages 生产构建中注入；因此无 gtag.js/collect 请求，隐私红线安全但 GA4 未生效。
 - 本地对照：临时设置 `PUBLIC_GA_MEASUREMENT_ID=G-TEST123456` 后重新构建，产物中正确出现该 ID；恢复无变量构建后产物不含测试 ID。说明代码无问题，需修正 Cloudflare Pages 生产环境变量或强制重新构建。
 - 待用户处理：确认 Production 环境变量确实作用于生产构建、值非空、变量设置后已触发全新构建（必要时清除构建缓存/重新部署），然后通知复测。票保持 `claimed`，验收标准 5 未通过。
+- 复测记录：`610183f`、`d8eb737` 两次空提交均推送，CI #30/#31 Success，`d8eb737` GitHub checks 2/2 通过（含 Cloudflare Pages）；但线上 `analytics.B6C8f6BW.js` 测量 ID 仍为空。推断为空提交未改变源码树，Cloudflare 构建缓存/去重复用了旧产物。改用非空提交强制全新构建并请用户清除 Build cache 后复测。
