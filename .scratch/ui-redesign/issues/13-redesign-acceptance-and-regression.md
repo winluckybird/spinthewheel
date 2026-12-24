@@ -17,6 +17,6 @@
 ## Comments
 
 - `tests/e2e/support/helpers.ts` 增加 WCAG 对比度核算、可见文本前景/背景采集、转盘画布扇区色值采集、触控目标尺寸采集与从文档起点键盘导航的共享助手；不改动业务代码、不新增测试接缝或依赖。
-- 新增 `tests/e2e/redesign-acceptance.spec.ts` 7 个页面级验收用例：明暗两态可见文本与控件 ≥4.5:1（禁用动效截取稳定态）、CSS token 与转盘画布色板随 Theme 下拉同步、4 档视口无横向溢出且交互控件 ≥44×44px、`:focus-visible` 3px 焦点环与稳定可访问名称/确定性结果播报、10 个路由明暗两态零外部请求、禁用 JS 时 FAQ/使用说明/工具正文静态可见、全站独立 Title/Description/Canonical/OG。
+- 新增 `tests/e2e/redesign-acceptance.spec.ts` 8 个页面级验收用例：全站 10 路由明暗两态可见文本与控件 ≥4.5:1（禁用动效截取稳定态）、CSS token 与转盘画布色板随 Theme 下拉同步、4 档视口 × 10 路由 × 明暗两态无横向溢出且交互控件 ≥44×44px、`:focus-visible` 3px 焦点环（含 Spin/输入框/FAQ summary/工具内链）、稳定可访问名称与确定性结果播报、10 路由明暗两态零外部请求、禁用 JS 时全站 FAQ/使用说明/工具正文静态可见、全站独立 Title/Description/Canonical/OG。
 - 扇区色板对比度继续仅由 `tests/unit/wheel-theme.test.ts` 纯函数核算；Playwright 只校验画布扇区实际渲染色是否随主题切换，不重复计算对比度。
-- 全量本地与 CI 同序闸门全绿：`typecheck`、Vitest 16 passed、`check:licenses`、`build`、Playwright 96 passed（原有 89 条用例无回退）；`package.json` 无新增依赖。
+- 全量本地与 CI 同序闸门全绿：`typecheck`、Vitest 16 passed、`check:licenses`、`build`、Playwright 97 passed（原有 89 条用例无回退）；`package.json` 无新增依赖。

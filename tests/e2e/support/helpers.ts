@@ -54,8 +54,37 @@ export async function selectDark(page: Page): Promise<void> {
   await page.getByLabel('Theme').selectOption('dark');
 }
 
+export interface RootTokens {
+  dataTheme: string | undefined;
+  background: string;
+  token: string;
+  ring: string;
+  radius: string;
+  font: string;
+}
+
+export async function rootTokens(page: Page): Promise<RootTokens> {
+  return page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return {
+      dataTheme: document.documentElement.dataset.theme,
+      background: root.backgroundColor,
+      token: root.getPropertyValue('--color-background').trim(),
+      ring: root.getPropertyValue('--color-ring').trim(),
+      radius: root.getPropertyValue('--radius-lg').trim(),
+      font: root.fontFamily,
+    };
+  });
+}
+
+export function isExternalRequest(url: string, baseURL: string | undefined): boolean {
+  if (!baseURL) throw new Error('baseURL must be configured for e2e requests');
+  if (url.startsWith('data:') || url.startsWith('blob:')) return false;
+  return !url.startsWith(`${baseURL}/`);
+}
+
 export async function tabUntilFocused(page: Page, locator: Locator): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
     await page.keyboard.press('Tab');
     if (await locator.evaluate((element) => element === document.activeElement)) return;
   }
@@ -89,8 +118,10 @@ export interface TouchTarget {
 }
 
 function parseRgb(color: string): [number, number, number] {
-  const match = color.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/);
-  if (!match) throw new Error(`Expected opaque rgb color, received: ${color}`);
+  const match = color.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/);
+  if (!match || (match[4] !== undefined && Number(match[4]) !== 1)) {
+    throw new Error(`Expected opaque rgb color, received: ${color}`);
+  }
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
@@ -166,6 +197,7 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
       '[data-wheel-root] :where(button, select, textarea, input):not([type="checkbox"])',
       '[data-share-root] :where(button, textarea, input)',
       '[data-consent-banner] button',
+      '[data-consent-settings]',
       '.faq-summary',
       '.tool-link',
     ].join(', ');

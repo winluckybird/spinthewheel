@@ -7,7 +7,9 @@ import {
   DARK,
   expectStyles,
   focusFromTop,
+  isExternalRequest,
   LIGHT,
+  rootTokens,
   selectDark,
   touchTargets,
   visibleTextColorPairs,
@@ -21,12 +23,11 @@ const ALL_ROUTES = [
     .map((name) => `/en/${name.replace(/\.json$/, '')}/`)
     .sort(),
 ];
-
 const VIEWPORT_WIDTHS = [375, 768, 1024, 1440] as const;
 const LIGHT_SECTOR = 'rgb(255, 237, 213)';
 const DARK_SECTOR = 'rgb(124, 45, 18)';
 
-test('key text and controls keep at least 4.5:1 contrast in light and dark themes', async ({ page }) => {
+test('key text and controls keep at least 4.5:1 contrast across all routes in both themes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(
     ({ global }) => {
@@ -35,7 +36,7 @@ test('key text and controls keep at least 4.5:1 contrast in light and dark theme
     { global: E2E_MEASUREMENT_ID_GLOBAL },
   );
 
-  for (const route of ['/en/', '/en/name-wheel/']) {
+  for (const route of ALL_ROUTES) {
     for (const theme of ['light', 'dark'] as const) {
       await page.goto(route);
       if (theme === 'dark') await selectDark(page);
@@ -56,20 +57,10 @@ test('key text and controls keep at least 4.5:1 contrast in light and dark theme
 });
 
 test('CSS tokens and the rendered wheel palette stay in sync with the theme dropdown', async ({ page }) => {
-  for (const route of ['/en/', '/en/name-wheel/']) {
+  for (const route of ALL_ROUTES) {
     await page.goto(route);
 
-    const lightRoot = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
-      return {
-        dataTheme: document.documentElement.dataset.theme,
-        background: root.backgroundColor,
-        token: root.getPropertyValue('--color-background').trim(),
-        ring: root.getPropertyValue('--color-ring').trim(),
-        radius: root.getPropertyValue('--radius-lg').trim(),
-        font: root.fontFamily,
-      };
-    });
+    const lightRoot = await rootTokens(page);
     expect(lightRoot.dataTheme).toBe('light');
     expect(lightRoot.background).toBe(LIGHT.background);
     expect(lightRoot.token.toLowerCase()).toBe('#fff7ed');
@@ -79,15 +70,7 @@ test('CSS tokens and the rendered wheel palette stay in sync with the theme drop
     expect(await wheelCanvasColors(page)).toContain(LIGHT_SECTOR);
 
     await selectDark(page);
-    const darkRoot = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
-      return {
-        dataTheme: document.documentElement.dataset.theme,
-        background: root.backgroundColor,
-        token: root.getPropertyValue('--color-background').trim(),
-        ring: root.getPropertyValue('--color-ring').trim(),
-      };
-    });
+    const darkRoot = await rootTokens(page);
     expect(darkRoot.dataTheme).toBe('dark');
     expect(darkRoot.background).toBe(DARK.background);
     expect(darkRoot.token.toLowerCase()).toBe('#0b1220');
@@ -96,54 +79,66 @@ test('CSS tokens and the rendered wheel palette stay in sync with the theme drop
     expect(await wheelCanvasColors(page)).toContain(DARK_SECTOR);
 
     await page.getByLabel('Theme').selectOption('light');
-    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+    expect((await rootTokens(page)).dataTheme).toBe('light');
     expect(await wheelCanvasColors(page)).toContain(LIGHT_SECTOR);
   }
 });
 
-test('all target viewports avoid horizontal overflow and keep 44px touch targets', async ({ page }) => {
+test('all routes and viewports avoid overflow and keep 44px touch targets in both themes', async ({ page }) => {
   for (const width of VIEWPORT_WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    for (const route of ['/en/', '/en/name-wheel/']) {
-      await page.goto(route);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, `${route} at ${width}px`).toBeLessThanOrEqual(1);
+    for (const route of ALL_ROUTES) {
+      for (const theme of ['light', 'dark'] as const) {
+        await page.goto(route);
+        if (theme === 'dark') await selectDark(page);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${theme} ${route} at ${width}px`).toBeLessThanOrEqual(1);
 
-      const targets = await touchTargets(page);
-      expect(targets.length, `${route} at ${width}px touch targets`).toBeGreaterThan(15);
-      const small = targets.filter((target) => target.height < 44 || target.width < 44);
-      expect(small, `${route} at ${width}px undersized controls`).toEqual([]);
+        const targets = await touchTargets(page);
+        expect(targets.length, `${theme} ${route} at ${width}px touch targets`).toBeGreaterThan(15);
+        const small = targets.filter((target) => target.height < 44 || target.width < 44);
+        expect(small, `${theme} ${route} at ${width}px undersized controls`).toEqual([]);
+      }
     }
   }
 });
 
-test('keyboard focus ring and accessible names stay stable while results are announced', async ({ page }) => {
+test('keyboard focus-visible ring uses the ring token in both themes', async ({ page }) => {
+  for (const route of ['/en/name-wheel/', '/en/']) {
+    for (const theme of ['light', 'dark'] as const) {
+      await page.goto(route);
+      if (theme === 'dark') await selectDark(page);
+      const ring = theme === 'light' ? LIGHT.ring : DARK.ring;
+      const targets = [
+        page.getByRole('button', { name: 'Spin' }),
+        page.getByLabel('Options (one per line)'),
+        ...(route === '/en/'
+          ? [
+              page.getByRole('region', { name: copyText('home.faq.title') }).locator('summary').first(),
+              page.getByRole('link', { name: 'Home', exact: true }),
+            ]
+          : []),
+      ];
+
+      for (const target of targets) {
+        await focusFromTop(page, target);
+        await expect(target).toBeFocused();
+        await expectStyles(target, {
+          'outline-style': 'solid',
+          'outline-width': '3px',
+          'outline-offset': '2px',
+          'outline-color': ring,
+        });
+      }
+    }
+  }
+});
+
+test('toggle controls keep stable accessible names and the spin result is announced', async ({ page }) => {
   await page.goto('/en/name-wheel/');
   const options = page.getByLabel('Options (one per line)');
   const status = page.getByRole('status');
   const canvas = page.locator('[data-wheel-canvas]');
-
-  for (const theme of ['light', 'dark'] as const) {
-    if (theme === 'dark') await selectDark(page);
-    const spin = page.getByRole('button', { name: 'Spin' });
-
-    await focusFromTop(page, spin);
-    await expect(spin).toBeFocused();
-    await expectStyles(spin, {
-      'outline-style': 'solid',
-      'outline-width': '3px',
-      'outline-offset': '2px',
-      'outline-color': theme === 'light' ? LIGHT.ring : DARK.ring,
-    });
-
-    await focusFromTop(page, options);
-    await expect(options).toBeFocused();
-    await expectStyles(options, {
-      'outline-style': 'solid',
-      'outline-width': '3px',
-      'outline-color': theme === 'light' ? LIGHT.ring : DARK.ring,
-    });
-  }
 
   const mute = page.getByRole('button', { name: 'Mute' });
   const largeText = page.locator('[data-wheel-large-text]');
@@ -174,7 +169,7 @@ test('every route loads with zero external requests in both themes', async ({ pa
   const external: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
-    if (!baseURL || !url.startsWith(`${baseURL}/`)) external.push(url);
+    if (isExternalRequest(url, baseURL)) external.push(url);
   });
 
   for (const route of ALL_ROUTES) {
@@ -186,30 +181,44 @@ test('every route loads with zero external requests in both themes', async ({ pa
   expect(external).toEqual([]);
 });
 
-test('usage, FAQ and tool copy remain visible with JavaScript disabled', async ({ browser }, testInfo) => {
+test('static content including usage, FAQ and tool copy stays visible without JavaScript', async (
+  { browser },
+  testInfo,
+) => {
   const context = await browser.newContext({
     javaScriptEnabled: false,
     baseURL: testInfo.project.use.baseURL,
   });
   const page = await context.newPage();
 
-  await page.goto('/en/');
-  await expect(page.locator('main > header h1')).toHaveText(copyText('home.title'));
-  await expect(page.locator('main > header p')).toHaveText(copyText('home.description'));
-  const usage = page.getByRole('region', { name: copyText('home.usage.title') });
-  await expect(usage.locator('ol li')).toHaveCount(3);
-  await expect(usage.locator('ol li').first()).toBeVisible();
-  const faq = page.getByRole('region', { name: copyText('home.faq.title') });
-  await expect(faq.locator('details')).toHaveCount(6);
-  expect(await faq.locator('details').first().textContent()).toContain(copyText('home.faq.privacy.a'));
-  await expect(faq.locator('summary').first()).toBeVisible();
+  for (const route of ALL_ROUTES) {
+    await page.goto(route);
+    const slug = route.replace(/^\/en\//, '').replace(/\/$/, '');
+    const isHome = slug === '';
 
-  await page.goto('/en/name-wheel/');
-  await expect(page.locator('main > header h1')).toHaveText(copyText('tools.name-wheel.h1'));
-  await expect(page.getByRole('heading', { level: 2, name: copyText('tools.section.intro') })).toBeVisible();
-  await expect(page.getByText(copyText('tools.name-wheel.intro'))).toBeVisible();
-  await expect(page.getByText(copyText('tools.name-wheel.useCases'))).toBeVisible();
-  await expect(page.locator('details')).toHaveCount(0);
+    await expect(page.locator('main > header h1')).toHaveText(
+      isHome ? copyText('home.title') : copyText(`tools.${slug}.h1`),
+    );
+    await expect(page.locator('main > header p')).toHaveText(
+      isHome ? copyText('home.description') : copyText(`tools.${slug}.description`),
+    );
+
+    if (isHome) {
+      const usage = page.getByRole('region', { name: copyText('home.usage.title') });
+      await expect(usage.locator('ol li')).toHaveCount(3);
+      await expect(usage.locator('ol li').first()).toBeVisible();
+      const faq = page.getByRole('region', { name: copyText('home.faq.title') });
+      await expect(faq.locator('details')).toHaveCount(6);
+      expect(await faq.locator('details').first().textContent()).toContain(copyText('home.faq.privacy.a'));
+      await expect(faq.locator('summary').first()).toBeVisible();
+    } else {
+      await expect(page.getByRole('heading', { level: 2, name: copyText('tools.section.intro') })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: copyText('tools.section.useCases') })).toBeVisible();
+      await expect(page.getByText(copyText(`tools.${slug}.intro`))).toBeVisible();
+      await expect(page.getByText(copyText(`tools.${slug}.useCases`))).toBeVisible();
+      await expect(page.locator('details')).toHaveCount(0);
+    }
+  }
 
   await context.close();
 });
