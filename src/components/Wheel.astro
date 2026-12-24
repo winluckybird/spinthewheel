@@ -115,6 +115,36 @@ const resultId = `${id}-result`;
       <button type="button" data-wheel-large-text aria-pressed="false" class="btn-secondary px-3 py-2">Large text</button>
     </div>
 
+    <div>
+      <label class="mb-1 block text-sm font-medium" for={`${id}-mode`}>Action mode</label>
+      <select id={`${id}-mode`} data-wheel-mode class="field-control w-full p-2">
+        <option value="normal" selected>Normal</option>
+        <option value="elimination">Elimination (remove winner)</option>
+        <option value="accumulation">Accumulation (count wins)</option>
+      </select>
+      <p data-wheel-mode-status aria-live="polite" class="mt-1 min-h-4 text-xs text-muted-foreground"></p>
+      <p data-wheel-accumulation hidden aria-live="polite" class="mt-1 rounded-md bg-card px-2 py-1 text-sm text-card-foreground"></p>
+      <button type="button" data-wheel-reset-round hidden class="btn-secondary mt-2 px-3 py-2">Reset elimination round</button>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label class="block text-sm font-medium" for={`${id}-import`}>Import CSV or pasted list</label>
+      <textarea
+        id={`${id}-import`}
+        data-wheel-import-input
+        rows="3"
+        class="field-control w-full p-2"
+        placeholder="Alice,3&#10;Bob,1"
+      ></textarea>
+      <button type="button" data-wheel-import-button class="btn-secondary px-3 py-2">Import list</button>
+      <p data-wheel-import-warning aria-live="polite" class="min-h-4 text-xs"></p>
+    </div>
+
+    <div role="group" aria-label="Item weights" class="flex flex-col gap-2">
+      <p class="text-sm font-medium">Item weights</p>
+      <ul data-wheel-weights-list class="flex max-h-48 flex-col gap-1 overflow-y-auto"></ul>
+    </div>
+
     <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
     <div data-wheel-history role="group" aria-label="Recent results" class="flex flex-col gap-2">
       <p class="text-sm font-medium">Recent results</p>
@@ -131,8 +161,16 @@ const resultId = `${id}-result`;
     DEFAULT_SPIN_BEHAVIOR,
     type SpinDirection,
     type SpinEasing,
+    type WheelOption,
     type WheelTheme,
   } from '../lib/wheel-engine';
+  import { displayWeight, parseImportedOptions, setOptionWeight } from '../lib/wheel-import';
+  import {
+    applyActionMode,
+    formatAccumulationCounts,
+    resetEliminationOptions,
+    type WheelActionMode,
+  } from '../lib/wheel-modes';
   import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
   import { trackEvent } from '../lib/analytics';
 
@@ -159,8 +197,17 @@ const resultId = `${id}-result`;
     const removeWinnerButton = root.querySelector<HTMLButtonElement>('[data-wheel-remove-winner]');
     const fullscreenButton = root.querySelector<HTMLButtonElement>('[data-wheel-fullscreen]');
     const largeTextButton = root.querySelector<HTMLButtonElement>('[data-wheel-large-text]');
+    const modeSelect = root.querySelector<HTMLSelectElement>('[data-wheel-mode]');
+    const modeStatus = root.querySelector<HTMLElement>('[data-wheel-mode-status]');
+    const accumulationDisplay = root.querySelector<HTMLElement>('[data-wheel-accumulation]');
+    const resetRoundButton = root.querySelector<HTMLButtonElement>('[data-wheel-reset-round]');
+    const importInput = root.querySelector<HTMLTextAreaElement>('[data-wheel-import-input]');
+    const importButton = root.querySelector<HTMLButtonElement>('[data-wheel-import-button]');
+    const importWarning = root.querySelector<HTMLElement>('[data-wheel-import-warning]');
+    const weightsList = root.querySelector<HTMLUListElement>('[data-wheel-weights-list]');
 
     const namespace = root.dataset.wheelStorageNamespace;
+    const rootId = root.dataset.wheelRoot ?? 'wheel';
     if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
       return;
     }
@@ -181,6 +228,9 @@ const resultId = `${id}-result`;
     const recentResults: { label: string; count: number }[] = [];
     let spinning = false;
     let pointerDown: { x: number; y: number } | null = null;
+    let actionMode: WheelActionMode = 'normal';
+    let winCounts: Record<string, number> = {};
+    let eliminationSource: WheelOption[] = [];
 
     function setPressed(button: HTMLButtonElement | null, active: boolean): void {
       button?.setAttribute('aria-pressed', String(active));
@@ -268,6 +318,63 @@ const resultId = `${id}-result`;
       if (storageStatusLine) storageStatusLine.textContent = warning ?? '';
     }
 
+    function renderWeights(): void {
+      if (!weightsList) return;
+      const current = engine.getOptions();
+      weightsList.replaceChildren();
+      current.forEach((option, index) => {
+        const item = document.createElement('li');
+        item.className = 'flex items-center justify-between gap-2';
+        const label = document.createElement('label');
+        label.className = 'text-sm text-card-foreground';
+        label.htmlFor = `${rootId}-weight-${index}`;
+        label.textContent = `${option.label} weight`;
+        const input = document.createElement('input');
+        input.id = `${rootId}-weight-${index}`;
+        input.type = 'number';
+        input.min = '0.1';
+        input.step = '0.1';
+        input.value = String(displayWeight(option));
+        input.dataset.wheelWeightIndex = String(index);
+        input.className = 'field-control w-24 p-2';
+        item.append(label, input);
+        weightsList.append(item);
+      });
+    }
+
+    function renderModeStatus(): void {
+      const remaining = engine.getOptions().length;
+      const finished = actionMode === 'elimination' && remaining === 0;
+      if (modeStatus) {
+        modeStatus.textContent = finished
+          ? 'Elimination round finished — reset to restore the full list.'
+          : actionMode === 'elimination'
+            ? 'Winners are removed after each spin.'
+            : actionMode === 'accumulation'
+              ? 'Winners stay on the wheel and win counts accumulate.'
+              : '';
+      }
+      if (resetRoundButton) resetRoundButton.hidden = !finished;
+      if (accumulationDisplay) {
+        accumulationDisplay.hidden = actionMode !== 'accumulation';
+        accumulationDisplay.textContent = actionMode === 'accumulation'
+          ? `Counts: ${formatAccumulationCounts(engine.getOptions(), winCounts)}`
+          : '';
+      }
+    }
+
+    function syncEffectiveNoRepeat(): void {
+      engine.setNoRepeat(actionMode === 'normal' && (noRepeatInput?.checked ?? false));
+    }
+
+    function setActionMode(mode: WheelActionMode): void {
+      actionMode = mode;
+      winCounts = {};
+      if (mode === 'elimination') eliminationSource = [...engine.getOptions()];
+      syncEffectiveNoRepeat();
+      renderModeStatus();
+    }
+
     function playSound(): void {
       if (muted || !window.AudioContext) return;
       audioContext ??= new AudioContext();
@@ -293,6 +400,22 @@ const resultId = `${id}-result`;
       speakResult(spinResult.option.label);
       playSound();
       trackEvent('wheel_spin', { wheel_id: namespace });
+
+      if (actionMode === 'elimination') {
+        const transition = applyActionMode('elimination', engine.getOptions(), spinResult.index, winCounts);
+        winCounts = transition.counts;
+        if (transition.removed) {
+          engine.removeOption(spinResult.index);
+          optionsInput!.value = optionsToText(engine.getOptions());
+          lastResultIndex = null;
+          renderWeights();
+          saveConfig();
+        }
+      } else if (actionMode === 'accumulation') {
+        const transition = applyActionMode('accumulation', engine.getOptions(), spinResult.index, winCounts);
+        winCounts = transition.counts;
+      }
+      renderModeStatus();
     });
 
     function currentConfig(): WheelConfig {
@@ -333,8 +456,10 @@ const resultId = `${id}-result`;
       selectOptionValue(spinDirectionSelect, String(config.spinBehavior.direction), String(DEFAULT_SPIN_BEHAVIOR.direction));
       syncSpinBehavior();
       if (noRepeatInput) noRepeatInput.checked = config.noRepeat;
-      engine.setNoRepeat(config.noRepeat);
+      syncEffectiveNoRepeat();
       setLargeText(config.largeText);
+      renderWeights();
+      renderModeStatus();
     }
 
     function resetSelection(): void {
@@ -347,6 +472,12 @@ const resultId = `${id}-result`;
     function applyOptions(): void {
       syncOptions();
       resetSelection();
+      if (actionMode === 'elimination') {
+        eliminationSource = [...engine.getOptions()];
+        syncEffectiveNoRepeat();
+        renderModeStatus();
+      }
+      renderWeights();
       saveConfig();
       if (namespace !== 'home') trackEvent('preset_select', { preset_id: namespace });
     }
@@ -381,6 +512,8 @@ const resultId = `${id}-result`;
     syncOptions();
     syncSpinBehavior();
     applyTheme(themeSelect!.value as WheelTheme);
+    renderWeights();
+    renderModeStatus();
 
     applyButton.addEventListener('click', applyOptions);
 
@@ -412,8 +545,48 @@ const resultId = `${id}-result`;
     });
 
     noRepeatInput?.addEventListener('change', () => {
-      engine.setNoRepeat(noRepeatInput.checked);
+      syncEffectiveNoRepeat();
       resetSelection();
+      saveConfig();
+    });
+
+    modeSelect?.addEventListener('change', () => {
+      setActionMode(modeSelect.value as WheelActionMode);
+      resetSelection();
+    });
+
+    resetRoundButton?.addEventListener('click', () => {
+      const restored = resetEliminationOptions(engine.getOptions(), eliminationSource);
+      engine.setOptions(restored);
+      optionsInput!.value = optionsToText(restored);
+      resetSelection();
+      renderWeights();
+      renderModeStatus();
+      saveConfig();
+    });
+
+    importButton?.addEventListener('click', () => {
+      const imported = parseImportedOptions(importInput!.value);
+      if (importWarning) importWarning.textContent = imported.warnings.join(' ');
+      optionsInput!.value = optionsToText(imported.options);
+      applyOptions();
+    });
+
+    weightsList?.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || !input.dataset.wheelWeightIndex) return;
+      const index = Number(input.dataset.wheelWeightIndex);
+      const weight = Number(input.value);
+      const current = engine.getOptions();
+      if (!Number.isFinite(weight) || weight <= 0) {
+        const option = current[index];
+        if (option) input.value = String(displayWeight(option));
+        return;
+      }
+      const next = setOptionWeight(current, index, weight);
+      engine.setOptions(next);
+      optionsInput!.value = optionsToText(next);
+      renderWeights();
       saveConfig();
     });
 
