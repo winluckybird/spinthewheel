@@ -43,7 +43,9 @@ export const DEFAULT_WHEEL_PREFERENCES = {
 
 export const UNREADABLE_CONFIG = 'Wheel configuration was unreadable; starting fresh.';
 export const OLD_VERSION_CONFIG = 'Wheel configuration uses an unsupported version; starting fresh.';
-const UNAVAILABLE = 'Local storage unavailable; could not save or load. Wheel still works.';
+export const UNAVAILABLE = 'Local storage unavailable; could not save or load. Wheel still works.';
+export const QUOTA_EXCEEDED =
+  'Local storage is full; export your wheel or clear saved data. Wheel still works.';
 
 const MAX_LABEL_LENGTH = 100;
 const MAX_OPTIONS = 1000;
@@ -205,6 +207,12 @@ export function parseWheelConfig(value: unknown): ConfigParseResult {
   };
 }
 
+export function isQuotaExceededError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const name = (error as { name?: unknown }).name;
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED';
+}
+
 function withStore<T>(operation: (store: Storage) => StorageResult<T>, unavailableWarning: string): StorageResult<T> {
   let store: Storage | null;
   try {
@@ -215,8 +223,8 @@ function withStore<T>(operation: (store: Storage) => StorageResult<T>, unavailab
   if (!store) return { value: null, warning: unavailableWarning };
   try {
     return operation(store);
-  } catch {
-    return { value: null, warning: unavailableWarning };
+  } catch (error) {
+    return { value: null, warning: isQuotaExceededError(error) ? QUOTA_EXCEEDED : unavailableWarning };
   }
 }
 
