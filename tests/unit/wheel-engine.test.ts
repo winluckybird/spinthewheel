@@ -89,6 +89,11 @@ describe('WheelEngine public contract', () => {
     expect(engine.spin().option.label).toBe('Bob');
   });
 
+  it('exposes the engine pointer angle as the single source of truth for the visual pointer', () => {
+    const engine = createWheelEngine();
+    expect(engine.getPointerAngle()).toBe(0);
+  });
+
   it('normalizes spin behavior from explicit configuration', () => {
     expect(normalizeSpinBehavior({
       duration: 3200,
