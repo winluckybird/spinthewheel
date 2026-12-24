@@ -13,6 +13,7 @@ declare module 'spin-wheel' {
     itemLabelColors?: string[];
     itemLabelFontSizeMax?: number;
     pointerAngle?: number;
+    onCurrentIndexChange?: ((event: { currentIndex: number }) => void) | null;
     onRest?: (() => void) | null;
   }
 
@@ -24,6 +25,7 @@ declare module 'spin-wheel' {
     itemLabelColors: string[];
     itemLabelFontSizeMax: number;
     pointerAngle: number;
+    onCurrentIndexChange: ((event: { currentIndex: number }) => void) | null;
     onRest: (() => void) | null;
     getCurrentIndex(): number;
     spinToItem(

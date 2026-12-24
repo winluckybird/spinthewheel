@@ -14,6 +14,7 @@ export interface SpinResult {
 }
 
 export type ResultListener = (result: SpinResult) => void;
+export type CurrentIndexListener = (index: number) => void;
 export type SpinEasing = 'smooth' | 'linear' | 'dramatic';
 export type SpinDirection = 1 | -1;
 
@@ -64,6 +65,7 @@ export interface WheelEngine {
   getSpinBehavior(): SpinBehavior;
   spin(): SpinResult;
   subscribe(listener: ResultListener): () => void;
+  onCurrentIndexChange(listener: CurrentIndexListener): () => void;
   setTheme(theme: WheelTheme): void;
   setLargeText(enabled: boolean): void;
   destroy(): void;
@@ -116,6 +118,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   const random = config.random ?? secureRandom;
   let options: WheelOption[] = [];
   const listeners = new Set<ResultListener>();
+  const indexListeners = new Set<CurrentIndexListener>();
   let destroyed = false;
   let pendingSpinResult: SpinResult | null = null;
   let noRepeat = false;
@@ -143,6 +146,10 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       itemBackgroundColors: WHEEL_THEMES[config.theme ?? 'light'].backgrounds,
       itemLabelColors: WHEEL_THEMES[config.theme ?? 'light'].labelColors,
     });
+    wheel.onCurrentIndexChange = (event: { currentIndex: number }) => {
+      if (!pendingSpinResult || event.currentIndex < 0) return;
+      for (const listener of indexListeners) listener(event.currentIndex);
+    };
     wheel.onRest = () => {
       if (!wheel) return;
       const result = pendingSpinResult;
@@ -271,6 +278,12 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       return () => listeners.delete(listener);
     },
 
+    onCurrentIndexChange(listener): () => void {
+      assertActive();
+      indexListeners.add(listener);
+      return () => indexListeners.delete(listener);
+    },
+
     setTheme(theme): void {
       assertActive();
       syncPalette(theme);
@@ -284,6 +297,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
 
     destroy(): void {
       listeners.clear();
+      indexListeners.clear();
       options = [];
       wheel?.remove();
       wheel = null;
