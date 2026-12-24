@@ -265,7 +265,10 @@ const resultId = `${id}-result`;
     }
 
     function reportStorageWarning(warning?: string): void {
-      if (storageStatusLine) storageStatusLine.textContent = warning ?? '';
+      if (!storageStatusLine) return;
+      storageStatusLine.textContent = warning ?? '';
+      if (warning) storageStatusLine.dataset.statusKind = 'error';
+      else delete storageStatusLine.dataset.statusKind;
     }
 
     function playSound(): void {
@@ -466,7 +469,7 @@ const resultId = `${id}-result`;
     });
 
     document.addEventListener('wheel:request-config', (event) => {
-      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' }>).detail;
+      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' | 'download' }>).detail;
       if (detail.namespace !== namespace) return;
       document.dispatchEvent(
         new CustomEvent('wheel:config', { detail: { ...detail, config: currentConfig() } }),

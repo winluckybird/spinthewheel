@@ -3,10 +3,13 @@ import {
   CONFIG_VERSION,
   createWheelStorage,
   DEFAULT_WHEEL_PREFERENCES,
+  isQuotaExceededError,
   LEGACY_CONFIG_VERSION,
   migrateWheelConfigV1,
   OLD_VERSION_CONFIG,
   parseWheelConfig,
+  QUOTA_EXCEEDED,
+  UNAVAILABLE,
   UNREADABLE_CONFIG,
   toLegacyWheelConfig,
   type WheelConfig,
@@ -169,5 +172,37 @@ describe('createWheelStorage local persistence', () => {
   it('returns a readable warning for corrupt saved JSON and falls back', () => {
     stubStorage({ 'spin-the-wheel:home': '{not json' });
     expect(createWheelStorage('home').load()).toEqual({ value: null, warning: UNREADABLE_CONFIG });
+  });
+
+  it('classifies quota errors distinctly from generic storage failures', () => {
+    expect(isQuotaExceededError(new DOMException('Quota exceeded', 'QuotaExceededError'))).toBe(true);
+    expect(isQuotaExceededError({ name: 'NS_ERROR_DOM_QUOTA_REACHED' })).toBe(true);
+    expect(isQuotaExceededError({ name: 'QuotaExceededError', code: 22 })).toBe(true);
+    expect(isQuotaExceededError(new DOMException('Denied', 'SecurityError'))).toBe(false);
+    expect(isQuotaExceededError(new Error('disk full'))).toBe(false);
+    expect(isQuotaExceededError(null)).toBe(false);
+    expect(QUOTA_EXCEEDED).not.toBe(UNAVAILABLE);
+  });
+
+  it('reports a distinct quota warning when setItem hits the storage limit', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      },
+    } as unknown as Storage);
+
+    expect(createWheelStorage('home').save(v2Config)).toEqual({ value: null, warning: QUOTA_EXCEEDED });
+  });
+
+  it('reports generic storage unavailability when setItem fails for another reason', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('Access denied', 'SecurityError');
+      },
+    } as unknown as Storage);
+
+    expect(createWheelStorage('home').save(v2Config)).toEqual({ value: null, warning: UNAVAILABLE });
   });
 });
