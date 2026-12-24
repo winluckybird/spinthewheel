@@ -12,6 +12,8 @@ export const LIGHT = {
   onPrimary: 'rgb(15, 23, 42)',
   muted: 'rgb(241, 240, 240)',
   mutedForeground: 'rgb(71, 85, 105)',
+  destructive: 'rgb(220, 38, 38)',
+  onDestructive: 'rgb(255, 255, 255)',
   ring: 'rgb(29, 78, 216)',
 };
 
@@ -26,6 +28,8 @@ export const DARK = {
   onPrimary: 'rgb(11, 18, 32)',
   muted: 'rgb(30, 41, 59)',
   mutedForeground: 'rgb(203, 213, 225)',
+  destructive: 'rgb(239, 68, 68)',
+  onDestructive: 'rgb(11, 18, 32)',
   ring: 'rgb(96, 165, 250)',
 };
 
@@ -191,8 +195,9 @@ export async function wheelCanvasColors(page: Page): Promise<string[]> {
   });
 }
 
-export async function touchTargets(page: Page): Promise<TouchTarget[]> {
-  return page.evaluate(() => {
+export async function touchTargets(page: Page, scope?: string): Promise<TouchTarget[]> {
+  return page.evaluate((scopeSelector) => {
+    const root: ParentNode = scopeSelector ? document.querySelector(scopeSelector) ?? document : document;
     const selector = [
       '[data-wheel-root] :where(button, select, textarea, input):not([type="checkbox"])',
       '[data-share-root] :where(button, textarea, input)',
@@ -203,14 +208,14 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
       '.tool-link',
     ].join(', ');
     const targets: TouchTarget[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    for (const element of root.querySelectorAll<HTMLElement>(selector)) {
       if (element.hidden || !element.getClientRects().length) continue;
       const rect = element.getBoundingClientRect();
       const label = (element.getAttribute('aria-label') ?? element.textContent ?? element.tagName).trim().slice(0, 40);
       targets.push({ label: `${element.tagName.toLowerCase()}: ${label}`, width: rect.width, height: rect.height });
     }
     return targets;
-  });
+  }, scope);
 }
 
 export async function wheelSectorAtPointer(page: Page): Promise<string> {

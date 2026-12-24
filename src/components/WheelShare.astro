@@ -108,7 +108,7 @@ const { id = 'wheel-share', wheelNamespace } = Astro.props;
 
     function emitText(text: string, copiedMessage: string, manualMessage: string): void {
       output!.value = text;
-      void copyText(text).then((copied) => setStatus(copied ? copiedMessage : manualMessage));
+      void copyText(text).then((copied) => setStatus(copied ? copiedMessage : manualMessage, !copied));
     }
 
     function downloadJson(config: WheelConfig): void {

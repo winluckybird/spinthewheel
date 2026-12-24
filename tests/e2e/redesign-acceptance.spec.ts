@@ -326,7 +326,9 @@ test('fullscreen shows only the enlarged canvas, pointer and result with an acce
   const resultSize = await result.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
   expect(resultSize).toBeGreaterThanOrEqual(24);
 
-  const rootTargets = (await touchTargets(page)).filter((target) => /^(button|select|textarea):/.test(target.label));
+  const rootTargets = (await touchTargets(page, '[data-wheel-root]')).filter((target) =>
+    /^(button|select|textarea):/.test(target.label),
+  );
   expect(rootTargets.length, 'only the exit control remains a wheel touch target').toBe(1);
   expect(rootTargets[0].label).toBe('button: Fullscreen');
   expect(rootTargets[0].height).toBeGreaterThanOrEqual(44);

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Wheel from './Wheel.astro';
+import WheelShare from './WheelShare.astro';
 import ToolLinks from './ToolLinks.astro';
 import { toolPath, type ToolPreset } from '../lib/presets';
 import { getCopy } from '../lib/copy';
@@ -29,6 +30,10 @@ const canonical = new URL(path, Astro.site).toString();
         allowNoRepeat={preset.allowNoRepeat}
         allowRemoveWinner={preset.allowRemoveWinner}
       />
+    </div>
+
+    <div class="mt-xl">
+      <WheelShare id={`${preset.id}-share`} wheelNamespace={preset.id} />
     </div>
 
     <section aria-labelledby="tool-intro-title" class="card-surface mt-xl p-lg">
