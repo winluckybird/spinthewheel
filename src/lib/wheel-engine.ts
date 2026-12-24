@@ -102,7 +102,7 @@ export function contrastRatio(foreground: string, background: string): number {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
-function secureRandom(): number {
+export function secureRandom(): number {
   const cryptoObject = globalThis.crypto;
   if (cryptoObject && typeof cryptoObject.getRandomValues === 'function') {
     const values = new Uint32Array(1);
@@ -110,6 +110,21 @@ function secureRandom(): number {
     return values[0] / 0x100000000;
   }
   return Math.random();
+}
+
+export function weightedPickIndex(weights: readonly number[], random: RandomSource = secureRandom): number {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total <= 0) throw new Error('Total weight must be greater than zero');
+
+  const raw = random();
+  const value = Math.max(0, Math.min(Number.isFinite(raw) ? raw : 0, 0.999999999999999)) * total;
+
+  let cumulative = 0;
+  for (let position = 0; position < weights.length; position += 1) {
+    cumulative += weights[position]!;
+    if (value < cumulative) return position;
+  }
+  return weights.length - 1;
 }
 
 export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
@@ -179,22 +194,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     }
 
     const weights = candidates.map((index) => Math.max(0, options[index].weight ?? 1));
-    const total = weights.reduce((sum, weight) => sum + weight, 0);
-    if (total <= 0) throw new Error('Total weight must be greater than zero');
-
-    const raw = random();
-    const value = Math.max(0, Math.min(Number.isFinite(raw) ? raw : 0, 0.999999999999999)) * total;
-
-    let cumulative = 0;
-    for (let position = 0; position < candidates.length; position += 1) {
-      cumulative += weights[position];
-      if (value < cumulative) {
-        const index = candidates[position];
-        if (noRepeat) drawnIndices.add(index);
-        return index;
-      }
-    }
-    const index = candidates[candidates.length - 1];
+    const index = candidates[weightedPickIndex(weights, random)]!;
     if (noRepeat) drawnIndices.add(index);
     return index;
   }

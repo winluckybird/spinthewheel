@@ -196,6 +196,7 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
     const selector = [
       '[data-wheel-root] :where(button, select, textarea, input):not([type="checkbox"])',
       '[data-share-root] :where(button, textarea, input)',
+      '[data-fairness-root] button',
       '[data-consent-banner] button',
       '[data-consent-settings]',
       '.faq-summary',
