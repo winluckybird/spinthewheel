@@ -1,4 +1,12 @@
-import { parseWheelConfig, type ConfigParseResult, type WheelConfig } from './wheel-storage';
+import {
+  parseWheelConfig,
+  toLegacyWheelConfig,
+  type ConfigParseResult,
+  type WheelConfig,
+  type WheelConfigV1,
+} from './wheel-storage';
+
+type ShareableConfig = WheelConfig | WheelConfigV1;
 
 const HASH_PREFIX = '#wheel=';
 export const MAX_HASH_LENGTH = 8000;
@@ -23,8 +31,8 @@ function base64UrlToBytes(value: string): Uint8Array {
   return bytes;
 }
 
-export function encodeConfigToHash(config: WheelConfig): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(config));
+export function encodeConfigToHash(config: ShareableConfig): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(toLegacyWheelConfig(config)));
   return `${HASH_PREFIX}${bytesToBase64Url(bytes)}`;
 }
 
@@ -54,8 +62,8 @@ export function decodeConfigFromHash(hash: string): ConfigParseResult {
   }
 }
 
-export function exportConfigToJson(config: WheelConfig): string {
-  return JSON.stringify(config, null, 2);
+export function exportConfigToJson(config: ShareableConfig): string {
+  return JSON.stringify(toLegacyWheelConfig(config), null, 2);
 }
 
 export function parseConfigFromJson(text: string): ConfigParseResult {
