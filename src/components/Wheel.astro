@@ -173,8 +173,8 @@ const resultId = `${id}-result`;
       canvas!.style.setProperty('--wheel-pointer-angle', `${engine.getPointerAngle()}deg`);
     }
     syncPointerAngle();
-    engine.setNoRepeat(noRepeatInput?.checked ?? false);
     let muted = false;
+    let largeText = false;
     let audioContext: AudioContext | null = null;
     let lastResultIndex: number | null = null;
     let confettiTimer = 0;
@@ -251,6 +251,19 @@ const resultId = `${id}-result`;
       });
     }
 
+    function selectOptionValue(select: HTMLSelectElement | null, value: string, fallback: string): void {
+      if (!select) return;
+      select.value = Array.from(select.options).some((option) => option.value === value) ? value : fallback;
+    }
+
+    function setLargeText(active: boolean): void {
+      largeText = active;
+      document.documentElement.classList.toggle('wheel-large-text', active);
+      engine.setLargeText(active);
+      canvas.dataset.wheelCanvasLargeText = String(active);
+      setPressed(largeTextButton, active);
+    }
+
     function reportStorageWarning(warning?: string): void {
       if (storageStatusLine) storageStatusLine.textContent = warning ?? '';
     }
@@ -288,6 +301,9 @@ const resultId = `${id}-result`;
         options: [...engine.getOptions()],
         theme: themeSelect!.value as WheelTheme,
         muted,
+        spinBehavior: engine.getSpinBehavior(),
+        noRepeat: noRepeatInput?.checked ?? false,
+        largeText,
       };
     }
 
@@ -306,10 +322,19 @@ const resultId = `${id}-result`;
 
     function applyStoredState(config: WheelConfig): void {
       optionsInput!.value = optionsToText(config.options);
+      syncOptions();
       themeSelect!.value = config.theme;
       muted = config.muted;
       setPressed(muteButton, muted);
       applyTheme(config.theme);
+      selectOptionValue(spinDurationSelect, String(config.spinBehavior.duration), String(DEFAULT_SPIN_BEHAVIOR.duration));
+      selectOptionValue(spinRevolutionsSelect, String(config.spinBehavior.revolutions), String(DEFAULT_SPIN_BEHAVIOR.revolutions));
+      selectOptionValue(spinEasingSelect, config.spinBehavior.easing, DEFAULT_SPIN_BEHAVIOR.easing);
+      selectOptionValue(spinDirectionSelect, String(config.spinBehavior.direction), String(DEFAULT_SPIN_BEHAVIOR.direction));
+      syncSpinBehavior();
+      if (noRepeatInput) noRepeatInput.checked = config.noRepeat;
+      engine.setNoRepeat(config.noRepeat);
+      setLargeText(config.largeText);
     }
 
     function resetSelection(): void {
@@ -341,12 +366,18 @@ const resultId = `${id}-result`;
     }
 
     for (const control of [spinDurationSelect, spinRevolutionsSelect, spinEasingSelect, spinDirectionSelect]) {
-      control?.addEventListener('change', syncSpinBehavior);
+      control?.addEventListener('change', () => {
+        syncSpinBehavior();
+        saveConfig();
+      });
     }
 
     const loaded = storage.load();
     reportStorageWarning(loaded.warning);
-    if (loaded.value) applyStoredState(loaded.value);
+    if (loaded.value) {
+      applyStoredState(loaded.value);
+      if (loaded.migrated) saveConfig();
+    }
     syncOptions();
     syncSpinBehavior();
     applyTheme(themeSelect!.value as WheelTheme);
@@ -383,6 +414,7 @@ const resultId = `${id}-result`;
     noRepeatInput?.addEventListener('change', () => {
       engine.setNoRepeat(noRepeatInput.checked);
       resetSelection();
+      saveConfig();
     });
 
     removeWinnerButton?.addEventListener('click', () => {
@@ -422,11 +454,8 @@ const resultId = `${id}-result`;
     }
 
     largeTextButton?.addEventListener('click', () => {
-      const active = !document.documentElement.classList.contains('wheel-large-text');
-      document.documentElement.classList.toggle('wheel-large-text', active);
-      engine.setLargeText(active);
-      canvas.dataset.wheelCanvasLargeText = String(active);
-      setPressed(largeTextButton, active);
+      setLargeText(!largeText);
+      saveConfig();
     });
 
     document.addEventListener('wheel:apply-config', (event) => {
