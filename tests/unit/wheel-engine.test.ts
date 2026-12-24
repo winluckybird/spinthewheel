@@ -82,4 +82,9 @@ describe('WheelEngine public contract', () => {
     engine.removeOption(0);
     expect(engine.spin().option.label).toBe('Bob');
   });
+
+  it('exposes the engine pointer angle as the single source of truth for the visual pointer', () => {
+    const engine = createWheelEngine();
+    expect(engine.getPointerAngle()).toBe(0);
+  });
 });

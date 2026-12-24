@@ -211,3 +211,31 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
     return targets;
   });
 }
+
+export async function wheelSectorAtPointer(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-wheel-canvas] canvas');
+    const tip = document.querySelector<HTMLElement>('[data-wheel-pointer-tip]');
+    if (!canvas || !tip) throw new Error('Wheel canvas or pointer tip is missing');
+
+    const canvasBox = canvas.getBoundingClientRect();
+    const tipBox = tip.getBoundingClientRect();
+    const centerX = canvasBox.left + canvasBox.width / 2;
+    const centerY = canvasBox.top + canvasBox.height / 2;
+    const dx = tipBox.left + tipBox.width / 2 - centerX;
+    const dy = tipBox.top + tipBox.height / 2 - centerY;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) throw new Error('Pointer tip coincides with the wheel center');
+
+    const distance = Math.min(canvasBox.width, canvasBox.height) * 0.45;
+    const scaleX = canvas.width / canvasBox.width;
+    const scaleY = canvas.height / canvasBox.height;
+    const sampleX = Math.round((centerX + (dx / length) * distance - canvasBox.left) * scaleX);
+    const sampleY = Math.round((centerY + (dy / length) * distance - canvasBox.top) * scaleY);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Wheel canvas has no 2d context');
+    const [red, green, blue, alpha] = context.getImageData(sampleX, sampleY, 1, 1).data;
+    if (alpha !== 255) throw new Error('Wheel sector sample is transparent');
+    return `rgb(${red}, ${green}, ${blue})`;
+  });
+}

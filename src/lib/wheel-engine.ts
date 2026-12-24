@@ -18,6 +18,7 @@ export type ResultListener = (result: SpinResult) => void;
 export interface WheelEngine {
   setOptions(options: WheelOption[]): void;
   getOptions(): readonly WheelOption[];
+  getPointerAngle(): number;
   setNoRepeat(enabled: boolean): void;
   removeOption(index: number): void;
   spin(): SpinResult;
@@ -159,6 +160,11 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     getOptions(): readonly WheelOption[] {
       assertActive();
       return options;
+    },
+
+    getPointerAngle(): number {
+      assertActive();
+      return wheel?.pointerAngle ?? 0;
     },
 
     setNoRepeat(enabled): void {

@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { WHEEL_THEMES, contrastRatio } from '../../src/lib/wheel-engine';
+
+const tokens = JSON.parse(
+  readFileSync(new URL('../../design-system/spin-the-wheel/tokens.json', import.meta.url), 'utf8'),
+) as {
+  color: Record<'light' | 'dark', Record<string, { $value: string }>>;
+};
 
 describe('Wheel theme palette contract', () => {
   it('uses the decision palettes with a single label color per theme', () => {
@@ -37,5 +44,17 @@ describe('Wheel theme palette contract', () => {
     );
     expect(minLight).toBeCloseTo(14.63, 1);
     expect(minDark).toBeCloseTo(8.71, 1);
+  });
+
+  it('keeps the pointer token at or above 4.5:1 against every sector in both themes', () => {
+    const pointerTokens = {
+      light: tokens.color.light['on-primary'].$value,
+      dark: tokens.color.dark['card-foreground'].$value,
+    };
+    for (const theme of ['light', 'dark'] as const) {
+      for (const background of WHEEL_THEMES[theme].backgrounds) {
+        expect(contrastRatio(pointerTokens[theme], background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

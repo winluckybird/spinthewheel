@@ -29,7 +29,11 @@ const resultId = `${id}-result`;
     role="img"
     aria-label="Random selection wheel"
     aria-describedby={resultId}
-  ></div>
+  >
+    <div data-wheel-pointer aria-hidden="true">
+      <span data-wheel-pointer-tip></span>
+    </div>
+  </div>
 
   <div class="flex flex-col gap-4">
     <div>
@@ -109,6 +113,10 @@ const resultId = `${id}-result`;
     const storageStatusLine = storageStatus;
     const storage = createWheelStorage(namespace);
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
+    function syncPointerAngle(): void {
+      canvas!.style.setProperty('--wheel-pointer-angle', `${engine.getPointerAngle()}deg`);
+    }
+    syncPointerAngle();
     engine.setNoRepeat(noRepeatInput?.checked ?? false);
     let muted = false;
     let audioContext: AudioContext | null = null;
@@ -137,6 +145,7 @@ const resultId = `${id}-result`;
     }
 
     engine.subscribe((spinResult) => {
+      syncPointerAngle();
       resultOutput.textContent = spinResult.option.label;
       lastResultIndex = spinResult.index;
       playSound();
