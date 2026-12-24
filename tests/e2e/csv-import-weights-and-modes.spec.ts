@@ -97,6 +97,35 @@ test('elimination mode removes the winner after each spin and can reset the roun
   await expect(page.locator('[data-wheel-weights-list] input')).toHaveCount(2);
 });
 
+test('elimination removals stay session-only so reload keeps the full source options', async ({ page }) => {
+  await page.goto('/en/');
+  const options = page.getByLabel('Options (one per line)');
+  const status = page.getByRole('status');
+
+  await options.fill('Alice|1\nBob|1');
+  await page.getByRole('button', { name: 'Apply options' }).click();
+  await page.getByLabel('Action mode').selectOption('elimination');
+
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).toHaveText(/^(Alice|Bob)$/);
+  const firstWinner = (await status.textContent())?.trim() ?? '';
+  await expect.poll(() => options.inputValue()).not.toContain(firstWinner);
+
+  await page.reload();
+  await expect(options).toHaveValue('Alice|1\nBob|1');
+  await expect(page.getByLabel('Action mode')).toHaveValue('normal');
+  await expect(page.getByRole('button', { name: 'Reset elimination round' })).toBeHidden();
+
+  await page.getByLabel('Action mode').selectOption('elimination');
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).toHaveText(/^(Alice|Bob)$/);
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(options).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Reset elimination round' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset elimination round' }).click();
+  await expect(options).toHaveValue('Alice|1\nBob|1');
+});
+
 test('accumulation mode accumulates per-item win counts in the results area', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/');

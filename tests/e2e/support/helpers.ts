@@ -203,6 +203,7 @@ export async function touchTargets(page: Page, scope?: string): Promise<TouchTar
       '[data-share-root] :where(button, textarea, input)',
       '[data-fairness-root] button',
       '[data-consent-banner] button',
+      '[data-pwa-update] button',
       '[data-consent-settings]',
       '.faq-summary',
       '.tool-link',

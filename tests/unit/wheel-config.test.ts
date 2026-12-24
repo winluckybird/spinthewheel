@@ -15,7 +15,10 @@ import {
   LEGACY_CONFIG_VERSION,
   migrateWheelConfigV1,
   OLD_VERSION_CONFIG,
+  optionsToText,
   parseNamedWheelCatalog,
+  parseOptionsText,
+  parseOptionsTextWithWarnings,
   parseWheelConfig,
   QUOTA_EXCEEDED,
   renameNamedWheel,
@@ -393,5 +396,52 @@ describe('createNamedWheelStorage local persistence', () => {
 
     expect(storage.load().warning).toMatch(/could not save/i);
     expect(storage.save(createInitialWheelCatalog(mathConfig)).warning).toMatch(/could not save/i);
+  });
+});
+
+describe('primary options textarea parsing', () => {
+  it('trims labels and weights while skipping blank lines', () => {
+    expect(parseOptionsText('  Alice  | 3 \n\n Bob \r\n Charlie|1.5 ')).toEqual([
+      { label: 'Alice', weight: 3 },
+      { label: 'Bob' },
+      { label: 'Charlie', weight: 1.5 },
+    ]);
+  });
+
+  it('caps line count and label length with readable warnings', () => {
+    const lines = Array.from({ length: 1003 }, (_, index) => `Item ${index + 1}`);
+    const capped = parseOptionsTextWithWarnings(lines.join('\n'));
+    expect(capped.options).toHaveLength(1000);
+    expect(capped.options[999]).toEqual({ label: 'Item 1000' });
+    expect(capped.warnings).toHaveLength(1);
+    expect(capped.warnings[0]).toMatch(/1000/);
+    expect(capped.warnings[0]).toMatch(/3 lines/);
+
+    const tooLong = parseOptionsTextWithWarnings(`  ${'x'.repeat(101)}  \nBob`);
+    expect(tooLong.options).toEqual([{ label: 'Bob' }]);
+    expect(tooLong.warnings).toHaveLength(1);
+    expect(tooLong.warnings[0]).toMatch(/100 characters/);
+    expect(parseWheelConfig({ ...v2Config, options: tooLong.options }).warning).toBeUndefined();
+  });
+
+  it('warns and skips invalid weights and control characters', () => {
+    const result = parseOptionsTextWithWarnings('Alice|0\nBob|-2\nCharlie\u0007\nDiana');
+    expect(result.options).toEqual([{ label: 'Diana' }]);
+    expect(result.warnings).toHaveLength(3);
+    expect(result.warnings[0]).toMatch(/line 1/i);
+    expect(result.warnings[0]).toMatch(/positive number/i);
+    expect(result.warnings[1]).toMatch(/line 2/i);
+    expect(result.warnings[2]).toMatch(/control characters/i);
+  });
+
+  it('round-trips escaped labels and weights through optionsToText', () => {
+    const options = [{ label: 'Alice|B' }, { label: 'Bob\\C', weight: 2 }, { label: '  Diana  ' }];
+    const text = optionsToText(options);
+    expect(text).toBe('Alice\\|B\nBob\\\\C|2\n  Diana  ');
+    expect(parseOptionsText(text)).toEqual([
+      { label: 'Alice|B' },
+      { label: 'Bob\\C', weight: 2 },
+      { label: 'Diana' },
+    ]);
   });
 });

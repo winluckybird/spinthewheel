@@ -57,7 +57,7 @@ const selfTestTitleId = `${id}-selftest-title`;
   import type { WheelConfig } from '../lib/wheel-storage';
 
   const SAMPLES = 10_000;
-  type ConfigResponseDetail = { namespace: string; config: WheelConfig };
+  type ConfigResponseDetail = { namespace: string; mode: string; config: WheelConfig };
 
   document.querySelectorAll<HTMLElement>('[data-fairness-root]').forEach((root) => {
     const namespace = root.dataset.fairnessWheelNamespace;
@@ -72,7 +72,7 @@ const selfTestTitleId = `${id}-selftest-title`;
     let currentOptions: WheelOption[] | null = null;
     document.addEventListener('wheel:config', (event) => {
       const detail = (event as CustomEvent<ConfigResponseDetail>).detail;
-      if (detail.namespace === namespace) currentOptions = detail.config.options;
+      if (detail.namespace === namespace && detail.mode === 'options') currentOptions = detail.config.options;
     });
 
     function setStatus(message: string): void {
@@ -132,7 +132,7 @@ const selfTestTitleId = `${id}-selftest-title`;
     runButton.addEventListener('click', () => {
       currentOptions = null;
       document.dispatchEvent(
-        new CustomEvent('wheel:request-config', { detail: { namespace, mode: 'link' } }),
+        new CustomEvent('wheel:request-config', { detail: { namespace, mode: 'options' } }),
       );
       if (currentOptions) {
         render(currentOptions);

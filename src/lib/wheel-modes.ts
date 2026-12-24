@@ -49,10 +49,7 @@ export function applyActionMode(
   };
 }
 
-export function resetEliminationOptions(
-  _currentOptions: readonly WheelOption[],
-  initialOptions: readonly WheelOption[],
-): WheelOption[] {
+export function resetEliminationOptions(initialOptions: readonly WheelOption[]): WheelOption[] {
   return [...initialOptions];
 }
 

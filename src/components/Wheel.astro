@@ -45,8 +45,6 @@ const resultId = `${id}-result`;
   <div
     id={`${id}-a11y-summary`}
     data-wheel-a11y-summary
-    aria-live="polite"
-    aria-atomic="true"
     class="sr-only"
   >{formatWheelA11ySummary(initialOptions, null)}</div>
 
@@ -215,6 +213,7 @@ const resultId = `${id}-result`;
     deleteNamedWheel,
     optionsToText,
     parseOptionsText,
+    parseOptionsTextWithWarnings,
     renameNamedWheel,
     selectNamedWheel,
     updateNamedWheelConfig,
@@ -388,11 +387,15 @@ const resultId = `${id}-result`;
       setPressed(largeTextButton, active);
     }
 
-    function reportStorageWarning(warning?: string): void {
+    function reportStatus(message?: string, kind: 'error' | 'hint' = 'error'): void {
       if (!storageStatusLine) return;
-      storageStatusLine.textContent = warning ?? '';
-      if (warning) storageStatusLine.dataset.statusKind = 'error';
+      storageStatusLine.textContent = message ?? '';
+      if (message) storageStatusLine.dataset.statusKind = kind;
       else delete storageStatusLine.dataset.statusKind;
+    }
+
+    function reportStorageWarning(warning?: string): void {
+      reportStatus(warning, 'error');
     }
 
     function renderWeights(): void {
@@ -450,10 +453,6 @@ const resultId = `${id}-result`;
       if (mode === 'elimination') eliminationSource = [...engine.getOptions()];
       syncEffectiveNoRepeat();
       renderModeStatus();
-    }
-
-    function clearStorageWarning(): void {
-      reportStorageWarning();
     }
 
     function ensureAudioContext(): AudioContext | null {
@@ -539,7 +538,8 @@ const resultId = `${id}-result`;
     function currentConfig(): WheelConfig {
       return {
         version: CONFIG_VERSION,
-        options: [...engine.getOptions()],
+        // Action mode is session-only: persist the full elimination source, never depleted options.
+        options: actionMode === 'elimination' ? [...eliminationSource] : [...engine.getOptions()],
         theme: themeSelect!.value as WheelTheme,
         muted,
         spinBehavior: engine.getSpinBehavior(),
@@ -592,9 +592,12 @@ const resultId = `${id}-result`;
       };
     }
 
-    function syncOptions(): void {
-      engine.setOptions(parseOptionsText(optionsInput!.value));
+    function syncOptions(): ReturnType<typeof parseOptionsTextWithWarnings> {
+      const parsed = parseOptionsTextWithWarnings(optionsInput!.value);
+      engine.setOptions(parsed.options);
+      optionsInput!.value = optionsToText(parsed.options);
       renderA11ySummary();
+      return parsed;
     }
 
     function applyTheme(theme: WheelTheme): void {
@@ -603,6 +606,10 @@ const resultId = `${id}-result`;
     }
 
     function applyStoredState(config: WheelConfig): void {
+      actionMode = 'normal';
+      winCounts = {};
+      eliminationSource = [];
+      if (modeSelect) modeSelect.value = 'normal';
       optionsInput!.value = optionsToText(config.options);
       syncOptions();
       themeSelect!.value = config.theme;
@@ -632,7 +639,7 @@ const resultId = `${id}-result`;
     }
 
     function applyOptions(): void {
-      syncOptions();
+      const { warnings } = syncOptions();
       resetSelection();
       if (actionMode === 'elimination') {
         eliminationSource = [...engine.getOptions()];
@@ -641,6 +648,9 @@ const resultId = `${id}-result`;
       }
       renderWeights();
       saveConfig();
+      if (!storageStatusLine?.textContent && warnings.length > 0) {
+        reportStatus(warnings.join(' '), 'hint');
+      }
       if (namespace !== 'home') trackEvent('preset_select', { preset_id: namespace });
     }
 
@@ -685,12 +695,12 @@ const resultId = `${id}-result`;
     wheelSelect.addEventListener('change', () => {
       const wheel = catalog.wheels.find((entry) => entry.name === wheelSelect.value);
       if (!wheel) return;
-      clearStorageWarning();
+      reportStorageWarning();
       activateWheel(wheel);
     });
 
     newWheelButton?.addEventListener('click', () => {
-      clearStorageWarning();
+      reportStorageWarning();
       let defaultName = `Wheel ${catalog.wheels.length + 1}`;
       let suffix = 2;
       while (catalog.wheels.some((wheel) => wheel.name.toLowerCase() === defaultName.toLowerCase())) {
@@ -708,7 +718,7 @@ const resultId = `${id}-result`;
     });
 
     renameWheelButton?.addEventListener('click', () => {
-      clearStorageWarning();
+      reportStorageWarning();
       const result = renameNamedWheel(catalog, activeWheel().id, wheelNameInput.value);
       if (!result.value) {
         reportStorageWarning(result.warning);
@@ -720,14 +730,17 @@ const resultId = `${id}-result`;
     });
 
     saveWheelButton?.addEventListener('click', () => {
-      clearStorageWarning();
-      syncOptions();
+      reportStorageWarning();
+      const { warnings } = syncOptions();
       resetSelection();
       saveConfig();
+      if (!storageStatusLine?.textContent && warnings.length > 0) {
+        reportStatus(warnings.join(' '), 'hint');
+      }
     });
 
     deleteWheelButton?.addEventListener('click', () => {
-      clearStorageWarning();
+      reportStorageWarning();
       const result = deleteNamedWheel(catalog, activeWheel().id);
       if (!result.value) {
         reportStorageWarning(result.warning);
@@ -776,7 +789,7 @@ const resultId = `${id}-result`;
     });
 
     resetRoundButton?.addEventListener('click', () => {
-      const restored = resetEliminationOptions(engine.getOptions(), eliminationSource);
+      const restored = resetEliminationOptions(eliminationSource);
       engine.setOptions(restored);
       optionsInput!.value = optionsToText(restored);
       resetSelection();
@@ -838,7 +851,7 @@ const resultId = `${id}-result`;
       fullscreenButton.addEventListener('click', () => {
         const active = document.fullscreenElement === root;
         const action = active ? document.exitFullscreen() : root.requestFullscreen();
-        void action.catch(() => reportStorageWarning('Fullscreen is unavailable in this browser.'));
+        void action.catch(() => reportStatus('Fullscreen is unavailable in this browser.', 'hint'));
       });
       document.addEventListener('fullscreenchange', () => {
         const active = document.fullscreenElement === root;
@@ -868,7 +881,7 @@ const resultId = `${id}-result`;
     });
 
     document.addEventListener('wheel:request-config', (event) => {
-      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' | 'download' }>).detail;
+      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' | 'download' | 'options' }>).detail;
       if (detail.namespace !== namespace) return;
       document.dispatchEvent(
         new CustomEvent('wheel:config', { detail: { ...detail, config: currentConfig() } }),

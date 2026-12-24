@@ -66,6 +66,15 @@
   font-weight: 600;
 }
 
+[data-status-kind='hint'] {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-muted);
+  color: var(--color-muted-foreground);
+}
+
 [data-wheel-root] :where(button, select, textarea, input):not([type='checkbox']),
 [data-share-root] :where(button, textarea, input),
 [data-fairness-root] button,

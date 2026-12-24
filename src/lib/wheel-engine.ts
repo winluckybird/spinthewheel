@@ -7,9 +7,11 @@ import {
   resolveWheelLabelFont,
   WHEEL_BASE_CANVAS_SIZE,
 } from './wheel-presentation';
+import { WHEEL_THEMES, type WheelTheme } from './wheel-primitives';
+
+export { WHEEL_THEMES, type WheelTheme };
 
 export type RandomSource = () => number;
-export type WheelTheme = 'light' | 'dark';
 
 export interface WheelOption {
   label: string;
@@ -89,17 +91,6 @@ export interface WheelEngineConfig {
   spinBehavior?: Partial<SpinBehavior>;
   reducedMotion?: boolean;
 }
-
-export const WHEEL_THEMES: Record<WheelTheme, { backgrounds: string[]; labelColors: string[] }> = {
-  light: {
-    backgrounds: ['#FFEDD5', '#DBEAFE', '#FEF3C7', '#DCFCE7'],
-    labelColors: ['#0F172A'],
-  },
-  dark: {
-    backgrounds: ['#7C2D12', '#1E3A8A', '#14532D', '#581C87'],
-    labelColors: ['#F8FAFC'],
-  },
-};
 
 function relativeLuminance(hex: string): number {
   const channels = [1, 3, 5].map((position) => {

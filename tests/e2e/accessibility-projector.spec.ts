@@ -152,3 +152,15 @@ test('mobile viewport keeps controls in view and touch-friendly', async ({ page 
   await spin.click();
   await expect(page.getByRole('status')).not.toHaveText('Choose options and spin');
 });
+
+test('fullscreen unavailability shows a non-destructive hint', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('denied'));
+  });
+  await page.goto('/en/');
+
+  await page.locator('[data-wheel-fullscreen]').click();
+  const status = page.locator('[data-wheel-storage-status]');
+  await expect(status).toContainText(/fullscreen is unavailable/i);
+  await expect(status).toHaveAttribute('data-status-kind', 'hint');
+});
