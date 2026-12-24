@@ -11,6 +11,7 @@ declare module 'spin-wheel' {
     isInteractive?: boolean;
     itemBackgroundColors?: string[];
     itemLabelColors?: string[];
+    itemLabelFont?: string;
     itemLabelFontSizeMax?: number;
     pointerAngle?: number;
     onCurrentIndexChange?: ((event: { currentIndex: number }) => void) | null;
@@ -23,10 +24,16 @@ declare module 'spin-wheel' {
     isInteractive: boolean;
     itemBackgroundColors: string[];
     itemLabelColors: string[];
+    itemLabelFont: string;
     itemLabelFontSizeMax: number;
+    itemLabelAlign: string;
+    itemLabelRadius: number;
+    itemLabelRadiusMax: number;
+    radius: number;
     pointerAngle: number;
     onCurrentIndexChange: ((event: { currentIndex: number }) => void) | null;
     onRest: (() => void) | null;
+    refresh(): void;
     getCurrentIndex(): number;
     spinToItem(
       index: number,
