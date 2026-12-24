@@ -33,10 +33,30 @@ export interface WheelEngineConfig {
   theme?: WheelTheme;
 }
 
-const THEMES: Record<WheelTheme, { backgrounds: string[]; labels: string[] }> = {
-  light: { backgrounds: ['#ffffff', '#e2e8f0'], labels: ['#0f172a'] },
-  dark: { backgrounds: ['#0f172a', '#1e293b'], labels: ['#f8fafc'] },
+export const WHEEL_THEMES: Record<WheelTheme, { backgrounds: string[]; labels: string[] }> = {
+  light: {
+    backgrounds: ['#FFEDD5', '#DBEAFE', '#FEF3C7', '#DCFCE7'],
+    labels: ['#0F172A'],
+  },
+  dark: {
+    backgrounds: ['#7C2D12', '#1E3A8A', '#14532D', '#581C87'],
+    labels: ['#F8FAFC'],
+  },
 };
+
+function relativeLuminance(hex: string): number {
+  const channels = [1, 3, 5].map((position) => {
+    const channel = parseInt(hex.slice(position, position + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+export function contrastRatio(foreground: string, background: string): number {
+  const first = relativeLuminance(foreground);
+  const second = relativeLuminance(background);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
 
 function secureRandom(): number {
   const cryptoObject = globalThis.crypto;
@@ -63,8 +83,8 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       items: [],
       isInteractive: true,
       pointerAngle: 0,
-      itemBackgroundColors: THEMES[config.theme ?? 'light'].backgrounds,
-      itemLabelColors: THEMES[config.theme ?? 'light'].labels,
+      itemBackgroundColors: WHEEL_THEMES[config.theme ?? 'light'].backgrounds,
+      itemLabelColors: WHEEL_THEMES[config.theme ?? 'light'].labels,
     });
     wheel.onRest = () => {
       if (!wheel) return;
@@ -179,8 +199,8 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
     setTheme(theme): void {
       assertActive();
       if (!wheel) return;
-      wheel.itemBackgroundColors = THEMES[theme].backgrounds;
-      wheel.itemLabelColors = THEMES[theme].labels;
+      wheel.itemBackgroundColors = WHEEL_THEMES[theme].backgrounds;
+      wheel.itemLabelColors = WHEEL_THEMES[theme].labels;
     },
 
     setLargeText(enabled): void {

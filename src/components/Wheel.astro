@@ -160,12 +160,17 @@ const resultId = `${id}-result`;
       engine.setOptions(parseOptionsText(optionsInput!.value));
     }
 
+    function applyTheme(theme: WheelTheme): void {
+      engine.setTheme(theme);
+      document.documentElement.dataset.theme = theme;
+    }
+
     function applyStoredState(config: WheelConfig): void {
       optionsInput!.value = optionsToText(config.options);
       themeSelect!.value = config.theme;
       muted = config.muted;
       muteButton!.setAttribute('aria-pressed', String(muted));
-      engine.setTheme(config.theme);
+      applyTheme(config.theme);
     }
 
     function resetSelection(): void {
@@ -184,6 +189,7 @@ const resultId = `${id}-result`;
     reportStorageWarning(loaded.warning);
     if (loaded.value) applyStoredState(loaded.value);
     syncOptions();
+    applyTheme(themeSelect!.value as WheelTheme);
 
     applyButton.addEventListener('click', applyOptions);
 
@@ -220,7 +226,7 @@ const resultId = `${id}-result`;
     });
 
     themeSelect.addEventListener('change', () => {
-      engine.setTheme(themeSelect!.value as WheelTheme);
+      applyTheme(themeSelect!.value as WheelTheme);
       saveConfig();
     });
 

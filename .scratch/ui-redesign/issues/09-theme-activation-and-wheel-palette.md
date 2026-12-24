@@ -4,7 +4,7 @@
 
 **Blocked by:** 08 设计系统 token 映射与自托管 Inter 落地
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Spec:** [UI 重设计 Spec](../spec.md)；决策依据 `issues/02-wheel-palette-contrast.md`、`issues/07-token-implementation-mapping.md`
 
