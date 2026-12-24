@@ -77,6 +77,8 @@ const selfTestTitleId = `${id}-selftest-title`;
 
     function setStatus(message: string): void {
       status!.textContent = message;
+      if (message) status!.dataset.statusKind = 'error';
+      else delete status!.dataset.statusKind;
     }
 
     function render(options: WheelOption[]): void {
