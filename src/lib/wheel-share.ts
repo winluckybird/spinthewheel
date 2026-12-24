@@ -1,10 +1,10 @@
+import type { WheelOption } from './wheel-engine';
 import {
   parseWheelConfig,
   toLegacyWheelConfig,
   type ConfigParseResult,
   type WheelConfig,
   type WheelConfigV1,
-  type WheelOption,
 } from './wheel-storage';
 
 type ShareableConfig = WheelConfig | WheelConfigV1;
