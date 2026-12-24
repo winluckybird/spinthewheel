@@ -1,6 +1,6 @@
 # 10: 全量验收与部署
 
-**Status:** claimed
+**Status:** resolved
 **Mode:** HITL
 **Blocked by:** 03 本地保存名单, 04 URL 分享与 JSON 导入导出, 06 其余预设工具页与 SEO 基础, 07 PWA 安装与离线, 08 GA4 分析, 09 无障碍与投屏打磨
 **Spec:** [Spin the Wheel Web MVP spec](../spec.md)
@@ -29,7 +29,7 @@
 - [x] 03/04/06/07/08/09 的验收标准均已满足。
 - [x] SEO 与 Lighthouse 复核无阻断项。
 - [x] 隐私与安全复核通过；无数据库、账号、支付或后端服务。
-- [ ] 生产产物已部署到 Cloudflare Pages，线上冒烟通过。
+- [x] 生产产物已部署到 Cloudflare Pages，线上冒烟通过。
 - [x] 项目仍可构建、运行和测试。
 
 ## Testing strategy
@@ -68,4 +68,7 @@
 - 线上 GA 冒烟**未通过**：生产同意条未显示。线上 `analytics.*.js` 的测量 ID 编译为空字符串（`function a(){return``}`），证明 `PUBLIC_GA_MEASUREMENT_ID` 未在 Cloudflare Pages 生产构建中注入；因此无 gtag.js/collect 请求，隐私红线安全但 GA4 未生效。
 - 本地对照：临时设置 `PUBLIC_GA_MEASUREMENT_ID=G-TEST123456` 后重新构建，产物中正确出现该 ID；恢复无变量构建后产物不含测试 ID。说明代码无问题，需修正 Cloudflare Pages 生产环境变量或强制重新构建。
 - 待用户处理：确认 Production 环境变量确实作用于生产构建、值非空、变量设置后已触发全新构建（必要时清除构建缓存/重新部署），然后通知复测。票保持 `claimed`，验收标准 5 未通过。
-- 复测记录：`610183f`、`d8eb737` 两次空提交均推送，CI #30/#31 Success，`d8eb737` GitHub checks 2/2 通过（含 Cloudflare Pages）；但线上 `analytics.B6C8f6BW.js` 测量 ID 仍为空。推断为空提交未改变源码树，Cloudflare 构建缓存/去重复用了旧产物。改用非空提交强制全新构建并请用户清除 Build cache 后复测。
+- 复测记录：`610183f`、`d8eb737`、`c3da731` 多次提交均推送，CI #30/#31 Success，Cloudflare Pages 部署成功（如 `c3da731` → 部署 `59f827be`）。但 Build log 显示 `Build environment variables: (none found)`、`nodejs@22.23.4`，线上 `analytics.B6C8f6BW.js` 测量 ID 始终为空；Deployment details 却显示变量已绑定，说明构建进程未实际拿到 Dashboard 变量。
+- 最终决定（用户确认）：**跳过生产 GA4 环境变量设置**，生产不启用 GA 上报。这正是 08 已实现的降级口径——`PUBLIC_GA_MEASUREMENT_ID` 未配置时同意条不显示、不加载 gtag.js、零外部统计请求。08 的代码与全部测试仍通过，resolved 状态不变；仅生产未注入测量 ID。
+- 线上最终冒烟（跳过 GA 口径下）全部通过：14/14 URL 200；10 页面 title/description/canonical/H1 唯一且正确；sitemap 10 条 + robots 指向正式域名；PWA 离线 5/5（此前线上验证）；浏览器级验证零外部请求、同意条隐藏、首页与姓名转盘可旋转并播报结果。
+- Lighthouse、隐私/安全结论同前，无阻断项。票已 resolved，10 张票全部完成。
