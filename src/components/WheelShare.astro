@@ -7,20 +7,20 @@ interface Props {
 const { id = 'wheel-share', wheelNamespace } = Astro.props;
 ---
 
-<section data-share-root data-wheel-target-namespace={wheelNamespace} class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
-  <div data-share-prompt hidden class="rounded border border-amber-300 bg-amber-50 p-3">
+<section data-share-root data-wheel-target-namespace={wheelNamespace} class="card-surface flex flex-col gap-3 p-4">
+  <div data-share-prompt hidden class="card-surface border-primary p-3">
     <p data-share-prompt-message class="text-sm"></p>
     <div class="mt-2 flex flex-wrap gap-2">
-      <button type="button" data-share-load class="rounded bg-blue-700 px-3 py-2 text-white">Load shared wheel</button>
-      <button type="button" data-share-keep class="rounded border border-slate-300 px-3 py-2">Keep my wheel</button>
+      <button type="button" data-share-load class="btn-primary px-3 py-2">Load shared wheel</button>
+      <button type="button" data-share-keep class="btn-secondary px-3 py-2">Keep my wheel</button>
     </div>
   </div>
 
   <div class="flex flex-wrap items-center gap-2">
-    <button type="button" data-share-copy class="rounded bg-slate-800 px-3 py-2 text-white">Copy share link</button>
-    <button type="button" data-share-export class="rounded bg-slate-800 px-3 py-2 text-white">Export JSON</button>
+    <button type="button" data-share-copy class="btn-secondary px-3 py-2">Copy share link</button>
+    <button type="button" data-share-export class="btn-secondary px-3 py-2">Export JSON</button>
     <label for={`${id}-import`} class="text-sm font-medium">Import JSON</label>
-    <input id={`${id}-import`} type="file" accept="application/json" data-share-import class="text-sm" />
+    <input id={`${id}-import`} type="file" accept="application/json" data-share-import class="text-sm text-card-foreground" />
   </div>
 
   <textarea
@@ -28,9 +28,9 @@ const { id = 'wheel-share', wheelNamespace } = Astro.props;
     aria-label="Share output"
     readonly
     rows="4"
-    class="w-full rounded border border-slate-300 p-2 font-mono text-xs"
+    class="field-control w-full p-2 font-mono"
   ></textarea>
-  <p data-share-status aria-live="polite" class="min-h-4 text-xs text-amber-700"></p>
+  <p data-share-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
 </section>
 
 <script>

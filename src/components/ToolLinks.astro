@@ -8,13 +8,13 @@ interface Props {
 const { current } = Astro.props;
 ---
 
-<nav aria-label="Tools" class="mt-8 border-t border-slate-200 pt-6">
+<nav aria-label="Tools" class="mt-8 border-t border-border pt-6">
   <ul class="flex flex-wrap gap-3 text-sm">
-    <li><a class="text-blue-700 underline" href="/en/" aria-current={current === undefined ? 'page' : undefined}>Home</a></li>
+    <li><a class="tool-link" href="/en/" aria-current={current === undefined ? 'page' : undefined}>Home</a></li>
     {toolPresets.map((preset) => (
       <li>
         <a
-          class="text-blue-700 underline"
+          class="tool-link"
           href={toolPath(preset.id)}
           aria-current={preset.id === current ? 'page' : undefined}
         >{preset.h1}</a>

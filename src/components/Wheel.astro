@@ -25,7 +25,7 @@ const resultId = `${id}-result`;
   <div
     data-wheel-canvas
     data-wheel-canvas-large-text="false"
-    class="aspect-square w-full rounded-lg border border-slate-200 bg-white"
+    class="aspect-square w-full rounded-lg border border-border bg-card"
     role="img"
     aria-label="Random selection wheel"
     aria-describedby={resultId}
@@ -38,18 +38,18 @@ const resultId = `${id}-result`;
         id={`${id}-options`}
         data-wheel-options
         rows="6"
-        class="w-full rounded border border-slate-300 p-2"
+        class="field-control w-full p-2"
       >{initialOptionsText}</textarea>
-      <p class="mt-1 text-xs text-slate-500">Use <code>label|weight</code> to set a weight (default 1).</p>
+      <p class="mt-1 text-xs text-muted-foreground">Use <code>label|weight</code> to set a weight (default 1).</p>
     </div>
 
     <div class="flex flex-wrap gap-2">
-      <button type="button" data-wheel-apply class="rounded bg-slate-800 px-3 py-2 text-white">Apply options</button>
-      <button type="button" data-wheel-clear class="rounded border border-slate-300 px-3 py-2">Clear</button>
-      <button type="button" data-wheel-spin class="rounded bg-blue-700 px-3 py-2 text-white">Spin</button>
-      <button type="button" data-wheel-mute aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Mute</button>
+      <button type="button" data-wheel-apply class="btn-secondary px-3 py-2">Apply options</button>
+      <button type="button" data-wheel-clear class="btn-secondary px-3 py-2">Clear</button>
+      <button type="button" data-wheel-spin class="btn-primary px-3 py-2">Spin</button>
+      <button type="button" data-wheel-mute aria-pressed="false" class="btn-secondary px-3 py-2">Mute</button>
       {allowRemoveWinner && (
-        <button type="button" data-wheel-remove-winner class="rounded border border-slate-300 px-3 py-2">Remove winner</button>
+        <button type="button" data-wheel-remove-winner class="btn-secondary px-3 py-2">Remove winner</button>
       )}
     </div>
 
@@ -62,19 +62,19 @@ const resultId = `${id}-result`;
 
     <div>
       <label class="mb-1 block text-sm font-medium" for={`${id}-theme`}>Theme</label>
-      <select id={`${id}-theme`} data-wheel-theme class="rounded border border-slate-300 p-2">
+      <select id={`${id}-theme`} data-wheel-theme class="field-control p-2">
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>
     </div>
 
     <div role="group" aria-label="Display options" class="flex flex-wrap gap-2">
-      <button type="button" data-wheel-fullscreen aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Fullscreen</button>
-      <button type="button" data-wheel-large-text aria-pressed="false" class="rounded border border-slate-300 px-3 py-2">Large text</button>
+      <button type="button" data-wheel-fullscreen aria-pressed="false" class="btn-secondary px-3 py-2">Fullscreen</button>
+      <button type="button" data-wheel-large-text aria-pressed="false" class="btn-secondary px-3 py-2">Large text</button>
     </div>
 
-    <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-semibold">Choose options and spin</output>
-    <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-amber-600"></p>
+    <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
+    <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
   </div>
 </section>
 
