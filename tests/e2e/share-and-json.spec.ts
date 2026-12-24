@@ -88,7 +88,7 @@ test('malformed share links, unknown versions and oversized links degrade safely
   await page.goto('/en/#wheel=!!!');
   await expect(page.getByText(/shared link was unreadable/i)).toBeVisible();
 
-  const unknownVersion = `#wheel=${Buffer.from(JSON.stringify({ ...CONFIG_B, version: 2 })).toString('base64url')}`;
+  const unknownVersion = `#wheel=${Buffer.from(JSON.stringify({ ...CONFIG_B, version: 99 })).toString('base64url')}`;
   await page.goto(`/en/${unknownVersion}`);
   await expect(page.getByText(/unsupported version/i)).toBeVisible();
 
