@@ -169,7 +169,7 @@ const resultId = `${id}-result`;
       optionsInput!.value = optionsToText(config.options);
       themeSelect!.value = config.theme;
       muted = config.muted;
-      muteButton!.setAttribute('aria-pressed', String(muted));
+      setPressed(muteButton, muted);
       applyTheme(config.theme);
     }
 

@@ -5,11 +5,11 @@ describe('Wheel theme palette contract', () => {
   it('uses the decision palettes with a single label color per theme', () => {
     expect(WHEEL_THEMES.light).toEqual({
       backgrounds: ['#FFEDD5', '#DBEAFE', '#FEF3C7', '#DCFCE7'],
-      labels: ['#0F172A'],
+      labelColors: ['#0F172A'],
     });
     expect(WHEEL_THEMES.dark).toEqual({
       backgrounds: ['#7C2D12', '#1E3A8A', '#14532D', '#581C87'],
-      labels: ['#F8FAFC'],
+      labelColors: ['#F8FAFC'],
     });
   });
 
@@ -20,20 +20,20 @@ describe('Wheel theme palette contract', () => {
 
   it('keeps every sector label at or above 4.5:1 in both themes', () => {
     for (const theme of ['light', 'dark'] as const) {
-      const { backgrounds, labels } = WHEEL_THEMES[theme];
-      expect(labels).toHaveLength(1);
+      const { backgrounds, labelColors } = WHEEL_THEMES[theme];
+      expect(labelColors).toHaveLength(1);
       for (const background of backgrounds) {
-        expect(contrastRatio(labels[0], background)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(labelColors[0], background)).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 
   it('meets the minimum contrast ratios from the palette decision', () => {
     const minLight = Math.min(
-      ...WHEEL_THEMES.light.backgrounds.map((bg) => contrastRatio(WHEEL_THEMES.light.labels[0], bg)),
+      ...WHEEL_THEMES.light.backgrounds.map((bg) => contrastRatio(WHEEL_THEMES.light.labelColors[0], bg)),
     );
     const minDark = Math.min(
-      ...WHEEL_THEMES.dark.backgrounds.map((bg) => contrastRatio(WHEEL_THEMES.dark.labels[0], bg)),
+      ...WHEEL_THEMES.dark.backgrounds.map((bg) => contrastRatio(WHEEL_THEMES.dark.labelColors[0], bg)),
     );
     expect(minLight).toBeCloseTo(14.63, 1);
     expect(minDark).toBeCloseTo(8.71, 1);

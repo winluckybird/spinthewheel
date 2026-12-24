@@ -33,14 +33,14 @@ export interface WheelEngineConfig {
   theme?: WheelTheme;
 }
 
-export const WHEEL_THEMES: Record<WheelTheme, { backgrounds: string[]; labels: string[] }> = {
+export const WHEEL_THEMES: Record<WheelTheme, { backgrounds: string[]; labelColors: string[] }> = {
   light: {
     backgrounds: ['#FFEDD5', '#DBEAFE', '#FEF3C7', '#DCFCE7'],
-    labels: ['#0F172A'],
+    labelColors: ['#0F172A'],
   },
   dark: {
     backgrounds: ['#7C2D12', '#1E3A8A', '#14532D', '#581C87'],
-    labels: ['#F8FAFC'],
+    labelColors: ['#F8FAFC'],
   },
 };
 
@@ -77,6 +77,12 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   let noRepeat = false;
   let drawnIndices = new Set<number>();
 
+  function syncPalette(theme: WheelTheme): void {
+    if (!wheel) return;
+    wheel.itemBackgroundColors = WHEEL_THEMES[theme].backgrounds;
+    wheel.itemLabelColors = WHEEL_THEMES[theme].labelColors;
+  }
+
   let wheel: Wheel | null = null;
   if (config.container) {
     wheel = new Wheel(config.container, {
@@ -84,7 +90,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       isInteractive: true,
       pointerAngle: 0,
       itemBackgroundColors: WHEEL_THEMES[config.theme ?? 'light'].backgrounds,
-      itemLabelColors: WHEEL_THEMES[config.theme ?? 'light'].labels,
+      itemLabelColors: WHEEL_THEMES[config.theme ?? 'light'].labelColors,
     });
     wheel.onRest = () => {
       if (!wheel) return;
@@ -198,9 +204,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
 
     setTheme(theme): void {
       assertActive();
-      if (!wheel) return;
-      wheel.itemBackgroundColors = WHEEL_THEMES[theme].backgrounds;
-      wheel.itemLabelColors = WHEEL_THEMES[theme].labels;
+      syncPalette(theme);
     },
 
     setLargeText(enabled): void {

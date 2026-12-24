@@ -36,7 +36,12 @@ Playful orange + trust blue，暖白底。取值与对比度核算见 `tokens.js
 | Border | `#FED7AA` | `#334155` | 边框 |
 | Ring | `#1D4ED8` | `#60A5FA` | 焦点环 |
 
-**WCAG 对比度核算（均 ≥4.5:1）**：浅色 foreground/background 6.88:1、on-primary 6.37:1、on-accent 5.17:1、muted-foreground/background 7.14:1、card-foreground/card 7.31:1；暗色 foreground/background 17.89:1、on-primary 8.27:1、on-accent 5.17:1、muted-foreground/background 12.61:1、card-foreground/card 14.90:1。转盘扇区与标签色的对比度由「转盘扇区配色与对比度决策」单独核算。
+**WCAG 对比度核算（均 ≥4.5:1）**：浅色 foreground/background 6.88:1、on-primary 6.37:1、on-accent 5.17:1、muted-foreground/background 7.14:1、card-foreground/card 7.31:1；暗色 foreground/background 17.89:1、on-primary 8.27:1、on-accent 5.17:1、muted-foreground/background 12.61:1、card-foreground/card 14.90:1。
+
+**转盘扇区配色（4 色，见 `tokens.json` 的 `wheel` 段与「转盘扇区配色与对比度决策」）**：
+- 浅色 `#FFEDD5 / #DBEAFE / #FEF3C7 / #DCFCE7` + 统一标签 `#0F172A`：15.58 / 14.63 / 16.03 / 16.26（最小 14.63:1）
+- 深色 `#7C2D12 / #1E3A8A / #14532D / #581C87` + 统一标签 `#F8FAFC`：8.96 / 9.90 / 8.71 / 10.39（最小 8.71:1）
+- 由引擎级 WCAG 纯函数 `contrastRatio` 在 Vitest 断言所有扇区标签 ≥4.5:1。
 
 ### Typography
 
