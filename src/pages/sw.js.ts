@@ -27,7 +27,6 @@ async function buildId(): Promise<string> {
     'public/icons/icon-192.png',
     'public/icons/icon-512.png',
     'public/fonts/Inter-Variable.woff2',
-    'public/fonts/OFL.txt',
   ].map((file) => path.join(root, file));
 
   const hash = createHash('sha256');
@@ -100,7 +99,7 @@ function isCacheable(url) {
   return url.pathname.startsWith('/en/')
     || url.pathname.startsWith('/_astro/')
     || url.pathname.startsWith('/icons/')
-    || url.pathname.startsWith('/fonts/')
+    || url.pathname === '/fonts/Inter-Variable.woff2'
     || url.pathname === '/manifest.webmanifest'
     || devAssetPrefixes.some((prefix) => url.pathname.startsWith(prefix));
 }
