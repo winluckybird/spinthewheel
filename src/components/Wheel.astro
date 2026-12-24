@@ -1,6 +1,6 @@
 ---
 import type { WheelOption } from '../lib/wheel-engine';
-import { optionsToText } from '../lib/wheel-storage';
+import { DEFAULT_WHEEL_NAME, optionsToText } from '../lib/wheel-storage';
 
 interface Props {
   id?: string;
@@ -21,7 +21,12 @@ const initialOptionsText = optionsToText(initialOptions);
 const resultId = `${id}-result`;
 ---
 
-<section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+<section
+  data-wheel-root={id}
+  data-wheel-storage-namespace={storageNamespace}
+  data-wheel-initial-options={initialOptionsText}
+  class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
+>
   <div
     data-wheel-canvas
     data-wheel-canvas-large-text="false"
@@ -115,11 +120,61 @@ const resultId = `${id}-result`;
       <button type="button" data-wheel-large-text aria-pressed="false" class="btn-secondary px-3 py-2">Large text</button>
     </div>
 
+    <div>
+      <label class="mb-1 block text-sm font-medium" for={`${id}-mode`}>Action mode</label>
+      <select id={`${id}-mode`} data-wheel-mode class="field-control w-full p-2">
+        <option value="normal" selected>Normal</option>
+        <option value="elimination">Elimination (remove winner)</option>
+        <option value="accumulation">Accumulation (count wins)</option>
+      </select>
+      <p data-wheel-mode-status aria-live="polite" class="mt-1 min-h-4 text-xs text-muted-foreground"></p>
+      <p data-wheel-accumulation hidden aria-live="polite" class="mt-1 rounded-md bg-card px-2 py-1 text-sm text-card-foreground"></p>
+      <button type="button" data-wheel-reset-round hidden class="btn-secondary mt-2 px-3 py-2">Reset elimination round</button>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <label class="block text-sm font-medium" for={`${id}-import`}>Import CSV or pasted list</label>
+      <textarea
+        id={`${id}-import`}
+        data-wheel-import-input
+        rows="3"
+        class="field-control w-full p-2"
+        placeholder="Alice,3&#10;Bob,1"
+      ></textarea>
+      <button type="button" data-wheel-import-button class="btn-secondary px-3 py-2">Import list</button>
+      <p data-wheel-import-warning aria-live="polite" class="min-h-4 text-xs"></p>
+    </div>
+
+    <div role="group" aria-label="Item weights" class="flex flex-col gap-2">
+      <p class="text-sm font-medium">Item weights</p>
+      <ul data-wheel-weights-list class="flex max-h-48 flex-col gap-1 overflow-y-auto"></ul>
+    </div>
+
     <output id={resultId} data-wheel-result data-wheel-result-area role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
     <div data-wheel-history role="group" aria-label="Recent results" class="flex flex-col gap-2">
       <p class="text-sm font-medium">Recent results</p>
       <ul data-wheel-history-list class="flex flex-col gap-1 text-sm"></ul>
       <p data-wheel-history-empty class="text-xs text-muted-foreground">No spins yet in this session.</p>
+    </div>
+    <div class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+      <label class="text-sm font-medium" for={`${id}-wheel-select`}>Saved wheels</label>
+      <select id={`${id}-wheel-select`} data-wheel-select class="field-control w-full p-2">
+        <option value={DEFAULT_WHEEL_NAME}>{DEFAULT_WHEEL_NAME}</option>
+      </select>
+      <label class="text-sm font-medium" for={`${id}-wheel-name`}>Wheel name</label>
+      <input
+        id={`${id}-wheel-name`}
+        data-wheel-name
+        type="text"
+        maxlength="60"
+        class="field-control w-full p-2"
+      />
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-wheel-new class="btn-secondary px-3 py-2">New wheel</button>
+        <button type="button" data-wheel-rename class="btn-secondary px-3 py-2">Rename wheel</button>
+        <button type="button" data-wheel-save class="btn-secondary px-3 py-2">Save wheel</button>
+        <button type="button" data-wheel-delete class="btn-secondary px-3 py-2">Delete wheel</button>
+      </div>
     </div>
     <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
   </div>
@@ -131,9 +186,32 @@ const resultId = `${id}-result`;
     DEFAULT_SPIN_BEHAVIOR,
     type SpinDirection,
     type SpinEasing,
+    type WheelOption,
     type WheelTheme,
   } from '../lib/wheel-engine';
-  import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
+  import { displayWeight, parseImportedOptions, setOptionWeight } from '../lib/wheel-import';
+  import {
+    applyActionMode,
+    formatAccumulationCounts,
+    resetEliminationOptions,
+    type WheelActionMode,
+  } from '../lib/wheel-modes';
+  import {
+    addNamedWheel,
+    CONFIG_VERSION,
+    createInitialWheelCatalog,
+    createNamedWheelStorage,
+    DEFAULT_WHEEL_PREFERENCES,
+    deleteNamedWheel,
+    optionsToText,
+    parseOptionsText,
+    renameNamedWheel,
+    selectNamedWheel,
+    updateNamedWheelConfig,
+    type NamedWheel,
+    type NamedWheelCatalog,
+    type WheelConfig,
+  } from '../lib/wheel-storage';
   import { trackEvent } from '../lib/analytics';
 
   const PROMPT = 'Choose options and spin';
@@ -159,15 +237,37 @@ const resultId = `${id}-result`;
     const removeWinnerButton = root.querySelector<HTMLButtonElement>('[data-wheel-remove-winner]');
     const fullscreenButton = root.querySelector<HTMLButtonElement>('[data-wheel-fullscreen]');
     const largeTextButton = root.querySelector<HTMLButtonElement>('[data-wheel-large-text]');
+    const modeSelect = root.querySelector<HTMLSelectElement>('[data-wheel-mode]');
+    const modeStatus = root.querySelector<HTMLElement>('[data-wheel-mode-status]');
+    const accumulationDisplay = root.querySelector<HTMLElement>('[data-wheel-accumulation]');
+    const resetRoundButton = root.querySelector<HTMLButtonElement>('[data-wheel-reset-round]');
+    const importInput = root.querySelector<HTMLTextAreaElement>('[data-wheel-import-input]');
+    const importButton = root.querySelector<HTMLButtonElement>('[data-wheel-import-button]');
+    const importWarning = root.querySelector<HTMLElement>('[data-wheel-import-warning]');
+    const weightsList = root.querySelector<HTMLUListElement>('[data-wheel-weights-list]');
+    const wheelSelect = root.querySelector<HTMLSelectElement>('[data-wheel-select]');
+    const wheelNameInput = root.querySelector<HTMLInputElement>('[data-wheel-name]');
+    const newWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-new]');
+    const renameWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-rename]');
+    const saveWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-save]');
+    const deleteWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-delete]');
 
     const namespace = root.dataset.wheelStorageNamespace;
-    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
+    const rootId = root.dataset.wheelRoot ?? 'wheel';
+    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result || !wheelSelect || !wheelNameInput) {
       return;
     }
 
     const resultOutput = result;
     const storageStatusLine = storageStatus;
-    const storage = createWheelStorage(namespace);
+    const storage = createNamedWheelStorage(namespace);
+    let catalog: NamedWheelCatalog = createInitialWheelCatalog({
+      version: CONFIG_VERSION,
+      options: parseOptionsText(optionsInput.value),
+      theme: 'light',
+      muted: false,
+      ...DEFAULT_WHEEL_PREFERENCES,
+    });
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
     function syncPointerAngle(): void {
       canvas!.style.setProperty('--wheel-pointer-angle', `${engine.getPointerAngle()}deg`);
@@ -181,6 +281,9 @@ const resultId = `${id}-result`;
     const recentResults: { label: string; count: number }[] = [];
     let spinning = false;
     let pointerDown: { x: number; y: number } | null = null;
+    let actionMode: WheelActionMode = 'normal';
+    let winCounts: Record<string, number> = {};
+    let eliminationSource: WheelOption[] = [];
 
     function setPressed(button: HTMLButtonElement | null, active: boolean): void {
       button?.setAttribute('aria-pressed', String(active));
@@ -271,6 +374,67 @@ const resultId = `${id}-result`;
       else delete storageStatusLine.dataset.statusKind;
     }
 
+    function renderWeights(): void {
+      if (!weightsList) return;
+      const current = engine.getOptions();
+      weightsList.replaceChildren();
+      current.forEach((option, index) => {
+        const item = document.createElement('li');
+        item.className = 'flex items-center justify-between gap-2';
+        const label = document.createElement('label');
+        label.className = 'text-sm text-card-foreground';
+        label.htmlFor = `${rootId}-weight-${index}`;
+        label.textContent = `${option.label} weight`;
+        const input = document.createElement('input');
+        input.id = `${rootId}-weight-${index}`;
+        input.type = 'number';
+        input.min = '0.1';
+        input.step = '0.1';
+        input.value = String(displayWeight(option));
+        input.dataset.wheelWeightIndex = String(index);
+        input.className = 'field-control w-24 p-2';
+        item.append(label, input);
+        weightsList.append(item);
+      });
+    }
+
+    function renderModeStatus(): void {
+      const remaining = engine.getOptions().length;
+      const finished = actionMode === 'elimination' && remaining === 0;
+      if (modeStatus) {
+        modeStatus.textContent = finished
+          ? 'Elimination round finished — reset to restore the full list.'
+          : actionMode === 'elimination'
+            ? 'Winners are removed after each spin.'
+            : actionMode === 'accumulation'
+              ? 'Winners stay on the wheel and win counts accumulate.'
+              : '';
+      }
+      if (resetRoundButton) resetRoundButton.hidden = !finished;
+      if (accumulationDisplay) {
+        accumulationDisplay.hidden = actionMode !== 'accumulation';
+        accumulationDisplay.textContent = actionMode === 'accumulation'
+          ? `Counts: ${formatAccumulationCounts(engine.getOptions(), winCounts)}`
+          : '';
+      }
+    }
+
+    function syncEffectiveNoRepeat(): void {
+      engine.setNoRepeat(actionMode === 'normal' && (noRepeatInput?.checked ?? false));
+    }
+
+    function setActionMode(mode: WheelActionMode): void {
+      actionMode = mode;
+      winCounts = {};
+      if (mode === 'elimination') eliminationSource = [...engine.getOptions()];
+      syncEffectiveNoRepeat();
+      renderModeStatus();
+    }
+
+    function clearStorageWarning(): void {
+      reportStorageWarning();
+    }
+
     function ensureAudioContext(): AudioContext | null {
       if (muted || !window.AudioContext) return null;
       audioContext ??= new AudioContext();
@@ -323,6 +487,22 @@ const resultId = `${id}-result`;
       speakResult(spinResult.option.label);
       playFinish();
       trackEvent('wheel_spin', { wheel_id: namespace });
+
+      if (actionMode === 'elimination') {
+        const transition = applyActionMode('elimination', engine.getOptions(), spinResult.index, winCounts);
+        winCounts = transition.counts;
+        if (transition.removed) {
+          engine.removeOption(spinResult.index);
+          optionsInput!.value = optionsToText(engine.getOptions());
+          lastResultIndex = null;
+          renderWeights();
+          saveConfig();
+        }
+      } else if (actionMode === 'accumulation') {
+        const transition = applyActionMode('accumulation', engine.getOptions(), spinResult.index, winCounts);
+        winCounts = transition.counts;
+      }
+      renderModeStatus();
     });
 
     window.addEventListener('pagehide', releaseAudio);
@@ -339,8 +519,48 @@ const resultId = `${id}-result`;
       };
     }
 
+    function activeWheel(): NamedWheel {
+      return catalog.wheels.find((wheel) => wheel.id === catalog.activeId) ?? catalog.wheels[0]!;
+    }
+
+    function renderWheelList(): void {
+      wheelSelect.replaceChildren();
+      for (const wheel of catalog.wheels) {
+        const option = document.createElement('option');
+        option.value = wheel.name;
+        option.textContent = wheel.name;
+        wheelSelect.append(option);
+      }
+      wheelSelect.value = activeWheel().name;
+      wheelNameInput.value = activeWheel().name;
+    }
+
     function saveConfig(): void {
-      reportStorageWarning(storage.save(currentConfig()).warning);
+      catalog = updateNamedWheelConfig(catalog, currentConfig());
+      reportStorageWarning(storage.save(catalog).warning);
+    }
+
+    function activateWheel(wheel: NamedWheel): void {
+      const result = selectNamedWheel(catalog, wheel.id);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      applyStoredState(activeWheel().config);
+      resetSelection();
+      renderWheelList();
+      saveConfig();
+    }
+
+    function freshWheelConfig(): WheelConfig {
+      return {
+        version: CONFIG_VERSION,
+        options: parseOptionsText(root.dataset.wheelInitialOptions ?? ''),
+        theme: 'light',
+        muted: false,
+        ...DEFAULT_WHEEL_PREFERENCES,
+      };
     }
 
     function syncOptions(): void {
@@ -365,8 +585,10 @@ const resultId = `${id}-result`;
       selectOptionValue(spinDirectionSelect, String(config.spinBehavior.direction), String(DEFAULT_SPIN_BEHAVIOR.direction));
       syncSpinBehavior();
       if (noRepeatInput) noRepeatInput.checked = config.noRepeat;
-      engine.setNoRepeat(config.noRepeat);
+      syncEffectiveNoRepeat();
       setLargeText(config.largeText);
+      renderWeights();
+      renderModeStatus();
     }
 
     function resetSelection(): void {
@@ -379,6 +601,12 @@ const resultId = `${id}-result`;
     function applyOptions(): void {
       syncOptions();
       resetSelection();
+      if (actionMode === 'elimination') {
+        eliminationSource = [...engine.getOptions()];
+        syncEffectiveNoRepeat();
+        renderModeStatus();
+      }
+      renderWeights();
       saveConfig();
       if (namespace !== 'home') trackEvent('preset_select', { preset_id: namespace });
     }
@@ -407,15 +635,74 @@ const resultId = `${id}-result`;
 
     const loaded = storage.load();
     reportStorageWarning(loaded.warning);
-    if (loaded.value) {
-      applyStoredState(loaded.value);
+    if (loaded.catalog) {
+      catalog = loaded.catalog;
+      applyStoredState(activeWheel().config);
       if (loaded.migrated) saveConfig();
     }
+    renderWheelList();
     syncOptions();
     syncSpinBehavior();
     applyTheme(themeSelect!.value as WheelTheme);
+    renderWeights();
+    renderModeStatus();
 
     applyButton.addEventListener('click', applyOptions);
+
+    wheelSelect.addEventListener('change', () => {
+      const wheel = catalog.wheels.find((entry) => entry.name === wheelSelect.value);
+      if (!wheel) return;
+      clearStorageWarning();
+      activateWheel(wheel);
+    });
+
+    newWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      let defaultName = `Wheel ${catalog.wheels.length + 1}`;
+      let suffix = 2;
+      while (catalog.wheels.some((wheel) => wheel.name.toLowerCase() === defaultName.toLowerCase())) {
+        defaultName = `Wheel ${catalog.wheels.length + suffix}`;
+        suffix += 1;
+      }
+      const requestedName = wheelNameInput.value.trim() || defaultName;
+      const result = addNamedWheel(catalog, requestedName, freshWheelConfig());
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      activateWheel(activeWheel());
+    });
+
+    renameWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      const result = renameNamedWheel(catalog, activeWheel().id, wheelNameInput.value);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      renderWheelList();
+      saveConfig();
+    });
+
+    saveWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      syncOptions();
+      resetSelection();
+      saveConfig();
+    });
+
+    deleteWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      const result = deleteNamedWheel(catalog, activeWheel().id);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      activateWheel(activeWheel());
+    });
 
     clearButton.addEventListener('click', () => {
       optionsInput!.value = '';
@@ -445,8 +732,48 @@ const resultId = `${id}-result`;
     });
 
     noRepeatInput?.addEventListener('change', () => {
-      engine.setNoRepeat(noRepeatInput.checked);
+      syncEffectiveNoRepeat();
       resetSelection();
+      saveConfig();
+    });
+
+    modeSelect?.addEventListener('change', () => {
+      setActionMode(modeSelect.value as WheelActionMode);
+      resetSelection();
+    });
+
+    resetRoundButton?.addEventListener('click', () => {
+      const restored = resetEliminationOptions(engine.getOptions(), eliminationSource);
+      engine.setOptions(restored);
+      optionsInput!.value = optionsToText(restored);
+      resetSelection();
+      renderWeights();
+      renderModeStatus();
+      saveConfig();
+    });
+
+    importButton?.addEventListener('click', () => {
+      const imported = parseImportedOptions(importInput!.value);
+      if (importWarning) importWarning.textContent = imported.warnings.join(' ');
+      optionsInput!.value = optionsToText(imported.options);
+      applyOptions();
+    });
+
+    weightsList?.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || !input.dataset.wheelWeightIndex) return;
+      const index = Number(input.dataset.wheelWeightIndex);
+      const weight = Number(input.value);
+      const current = engine.getOptions();
+      if (!Number.isFinite(weight) || weight <= 0) {
+        const option = current[index];
+        if (option) input.value = String(displayWeight(option));
+        return;
+      }
+      const next = setOptionWeight(current, index, weight);
+      engine.setOptions(next);
+      optionsInput!.value = optionsToText(next);
+      renderWeights();
       saveConfig();
     });
 

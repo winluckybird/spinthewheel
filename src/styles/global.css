@@ -348,6 +348,14 @@ html.wheel-large-text {
   display: none;
 }
 
+[data-wheel-import-warning] {
+  color: var(--color-destructive);
+}
+
+[data-theme='dark'] [data-wheel-import-warning] {
+  color: var(--color-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-wheel-result][data-winner='true'] {
     transition-property: none;
