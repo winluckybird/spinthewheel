@@ -61,3 +61,121 @@ export async function tabUntilFocused(page: Page, locator: Locator): Promise<voi
   }
   throw new Error('Target control was not reachable by keyboard');
 }
+
+export async function focusFromTop(page: Page, locator: Locator): Promise<void> {
+  await page.evaluate(() => {
+    let start = document.getElementById('e2e-focus-start');
+    if (!start) {
+      start = document.createElement('div');
+      start.id = 'e2e-focus-start';
+      start.tabIndex = -1;
+      document.body.prepend(start);
+    }
+    start.focus();
+  });
+  await tabUntilFocused(page, locator);
+}
+
+export interface ColorPair {
+  label: string;
+  foreground: string;
+  background: string;
+}
+
+export interface TouchTarget {
+  label: string;
+  width: number;
+  height: number;
+}
+
+function parseRgb(color: string): [number, number, number] {
+  const match = color.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/);
+  if (!match) throw new Error(`Expected opaque rgb color, received: ${color}`);
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function relativeLuminance(color: string): number {
+  const [red, green, blue] = parseRgb(color).map((channel) => {
+    const scaled = channel / 255;
+    return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+export function contrastRatio(foreground: string, background: string): number {
+  const first = relativeLuminance(foreground);
+  const second = relativeLuminance(background);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+export async function visibleTextColorPairs(page: Page): Promise<ColorPair[]> {
+  return page.evaluate(() => {
+    function effectiveBackground(element: Element): string {
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const value = getComputedStyle(node).backgroundColor;
+        const rgba = value.match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)$/);
+        if (rgba) {
+          if (Number(rgba[4]) === 1) return `rgb(${rgba[1]}, ${rgba[2]}, ${rgba[3]})`;
+          continue;
+        }
+        if (/^rgb\(/.test(value)) return value;
+      }
+      return 'rgb(255, 255, 255)';
+    }
+
+    const selector = [
+      'h1', 'h2', 'h3', 'p', 'li', 'label', 'output', 'summary',
+      'button', 'a', 'select', 'textarea', 'code', 'footer',
+    ].join(', ');
+    const pairs: ColorPair[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+      if (!element.getClientRects().length) continue;
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden' || style.display === 'none') continue;
+      const text = (element.textContent ?? '').trim();
+      if (!text) continue;
+      pairs.push({
+        label: `${element.tagName.toLowerCase()}: ${text.slice(0, 60)}`,
+        foreground: style.color,
+        background: effectiveBackground(element),
+      });
+    }
+    return pairs;
+  });
+}
+
+export async function wheelCanvasColors(page: Page): Promise<string[]> {
+  return page.locator('[data-wheel-canvas] canvas').evaluate((canvas) => {
+    const element = canvas as HTMLCanvasElement;
+    const context = element.getContext('2d');
+    if (!context) throw new Error('Wheel canvas has no 2d context');
+    const { data } = context.getImageData(0, 0, element.width, element.height);
+    const colors = new Set<string>();
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] === 255) {
+        colors.add(`rgb(${data[index]}, ${data[index + 1]}, ${data[index + 2]})`);
+      }
+    }
+    return [...colors];
+  });
+}
+
+export async function touchTargets(page: Page): Promise<TouchTarget[]> {
+  return page.evaluate(() => {
+    const selector = [
+      '[data-wheel-root] :where(button, select, textarea, input):not([type="checkbox"])',
+      '[data-share-root] :where(button, textarea, input)',
+      '[data-consent-banner] button',
+      '.faq-summary',
+      '.tool-link',
+    ].join(', ');
+    const targets: TouchTarget[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+      if (element.hidden || !element.getClientRects().length) continue;
+      const rect = element.getBoundingClientRect();
+      const label = (element.getAttribute('aria-label') ?? element.textContent ?? element.tagName).trim().slice(0, 40);
+      targets.push({ label: `${element.tagName.toLowerCase()}: ${label}`, width: rect.width, height: rect.height });
+    }
+    return targets;
+  });
+}
