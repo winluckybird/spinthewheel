@@ -1,19 +1,22 @@
 import type { WheelOption } from './wheel-engine';
+import {
+  CONTROL_CHARS,
+  lastUnescapedPipe,
+  MAX_LABEL_LENGTH,
+  MAX_OPTION_LINES,
+  parsePositiveWeight,
+  unescapeLabel,
+} from './wheel-primitives';
 
-export const MAX_IMPORT_LINES = 1000;
-export const MAX_IMPORT_LABEL_LENGTH = 100;
+export const MAX_IMPORT_LINES = MAX_OPTION_LINES;
+export const MAX_IMPORT_LABEL_LENGTH = MAX_LABEL_LENGTH;
 
 export interface ImportResult {
   options: WheelOption[];
   warnings: string[];
 }
 
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const HEADER_ROW = /^(label|name|option|item)(\s*[,|]\s*weight)?$/i;
-
-function unescapeLabel(label: string): string {
-  return label.replace(/\\([\\|])/g, '$1');
-}
 
 function splitCsvFields(line: string): string[] {
   const fields: string[] = [];
@@ -43,18 +46,6 @@ function splitCsvFields(line: string): string[] {
   }
   fields.push(current.trim());
   return fields.filter((field) => field.length > 0);
-}
-
-function lastUnescapedPipe(line: string): number {
-  for (let index = line.length - 1; index >= 0; index -= 1) {
-    if (line[index] === '|' && line[index - 1] !== '\\') return index;
-  }
-  return -1;
-}
-
-function parsePositiveWeight(value: string): number | null {
-  const weight = Number(value);
-  return Number.isFinite(weight) && weight > 0 ? weight : null;
 }
 
 interface ParsedLine {

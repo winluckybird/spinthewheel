@@ -78,3 +78,30 @@ test('wheel still works when storage is unavailable', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText(/^(Alice|Bob|Charlie)$/);
   await expect(page.getByText(/could not save/i)).toBeVisible();
 });
+
+test('primary options textarea trims, caps and warns so saved wheels stay readable', async ({ page }) => {
+  await page.goto('/en/');
+  const options = page.getByLabel('Options (one per line)');
+  const storageStatus = page.locator('[data-wheel-storage-status]');
+  const longLabel = 'x'.repeat(101);
+
+  await options.fill(`  Alice  | 3 \n${longLabel}\nBob`);
+  await page.getByRole('button', { name: 'Apply options' }).click();
+  await expect(options).toHaveValue('Alice|3\nBob');
+  await expect(storageStatus).toContainText('100 characters');
+
+  await page.reload();
+  await expect(options).toHaveValue('Alice|3\nBob');
+  await expect(storageStatus).toHaveText('');
+
+  const lines = Array.from({ length: 1003 }, (_, index) => `Item ${index + 1}`);
+  await options.fill(lines.join('\n'));
+  await page.getByRole('button', { name: 'Apply options' }).click();
+  await expect(storageStatus).toContainText('1000');
+  await expect(storageStatus).toContainText('3 lines were skipped');
+  expect((await options.inputValue()).split('\n')).toHaveLength(1000);
+
+  await page.reload();
+  expect((await options.inputValue()).split('\n')).toHaveLength(1000);
+  await expect(storageStatus).toHaveText('');
+});

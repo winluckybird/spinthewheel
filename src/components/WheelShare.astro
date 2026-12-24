@@ -48,7 +48,7 @@ const { id = 'wheel-share', wheelNamespace } = Astro.props;
   type ShareMode = 'link' | 'json' | 'download';
   type ApplyDetail = { namespace: string; config: WheelConfig };
   type RequestDetail = { namespace: string; mode: ShareMode };
-  type ConfigResponseDetail = RequestDetail & { config: WheelConfig };
+  type ConfigResponseDetail = { namespace: string; mode: string; config: WheelConfig };
 
   document.querySelectorAll<HTMLElement>('[data-share-root]').forEach((root) => {
     const namespace = root.dataset.wheelTargetNamespace;
@@ -149,6 +149,7 @@ const { id = 'wheel-share', wheelNamespace } = Astro.props;
     document.addEventListener('wheel:config', (event) => {
       const detail = (event as CustomEvent<ConfigResponseDetail>).detail;
       if (detail.namespace !== namespace) return;
+      if (detail.mode !== 'link' && detail.mode !== 'json' && detail.mode !== 'download') return;
 
       if (detail.mode === 'link') {
         const base = window.location.href.split('#')[0] ?? '';

@@ -31,6 +31,9 @@ test('canvas exposes numbered options and the current index without changing its
   await expect(canvas).toHaveAttribute('aria-label', 'Random selection wheel');
   await expect(canvas).toHaveAttribute('aria-describedby', resultId!);
   await expect(canvas).toHaveAttribute('aria-details', summaryId!);
+  await expect(summary).not.toHaveAttribute('aria-live');
+  await expect(summary).not.toHaveAttribute('aria-atomic');
+  await expect(page.locator('[data-wheel-root] [role="status"]')).toHaveCount(1);
   await expect(summary).toContainText('1. Alice');
   await expect(summary).toContainText('4. Diana');
   await expect(summary).toContainText('Current index: none.');
@@ -110,8 +113,9 @@ test('no-repeat round reset and elimination round reset are announced in the sta
 
   await page.getByRole('button', { name: 'Spin' }).click();
   await expect(status).toHaveText(/^(Alice|Bob)$/);
+  const firstWinner = (await status.textContent())?.trim() ?? '';
   await page.keyboard.press('Control+Enter');
-  await expect(status).toHaveText(/^(Alice|Bob)$/);
+  await expect(status).toHaveText(firstWinner === 'Alice' ? 'Bob' : 'Alice');
   await expect(status).not.toContainText(RESET_NOTICE);
 
   await page.keyboard.press('Control+Enter');

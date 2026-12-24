@@ -85,6 +85,26 @@ test('self-test uses the current wheel options and weights', async ({ page }) =>
   expect(hits.reduce((sum, value) => sum + value, 0)).toBe(SAMPLE_COUNT);
 });
 
+test('running the self-test does not alter the share output or status', async ({ page }) => {
+  await page.goto('/en/');
+  const shareOutput = page.getByLabel('Share output');
+  const shareStatus = page.locator('[data-share-status]');
+  const region = page.getByRole('region', { name: copyText('fairness.title') });
+  const runButton = region.getByRole('button', { name: RUN_BUTTON });
+
+  await expect(shareOutput).toHaveValue('');
+  await runButton.click();
+  await expect(region.locator('[data-fairness-summary]')).toBeVisible();
+  await expect(shareOutput).toHaveValue('');
+  await expect(shareStatus).toHaveText('');
+
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  const exported = await shareOutput.inputValue();
+  expect(exported).toContain('"version"');
+  await runButton.click();
+  await expect(shareOutput).toHaveValue(exported);
+});
+
 test('self-test control keeps stable accessible name, 44px touch, focus ring and contrast in both themes', async ({
   page,
 }) => {

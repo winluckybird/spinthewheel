@@ -1,20 +1,13 @@
 import type { WheelOption, WheelTheme } from './wheel-engine';
+import { SECTOR_COLOR_POOLS, SECTOR_LABEL_COLORS } from './wheel-primitives';
+
+export { SECTOR_COLOR_POOLS, SECTOR_LABEL_COLORS };
 
 export const WHEEL_LABEL_FONT = 'Inter, system-ui, sans-serif';
 export const WHEEL_BASE_CANVAS_SIZE = 500;
 export const MIN_LABEL_FONT_SIZE = 20;
 export const LARGE_TEXT_MIN_LABEL_FONT_SIZE = 26;
 export const MIN_LABEL_SECTOR_ANGLE = 4;
-
-export const SECTOR_LABEL_COLORS: Record<WheelTheme, string> = {
-  light: '#0F172A',
-  dark: '#F8FAFC',
-};
-
-export const SECTOR_COLOR_POOLS: Record<WheelTheme, readonly string[]> = {
-  light: ['#FFEDD5', '#DBEAFE', '#FEF3C7', '#DCFCE7', '#FCE7F3', '#E0E7FF', '#CCFBF1', '#F3E8FF'],
-  dark: ['#7C2D12', '#1E3A8A', '#14532D', '#581C87', '#831843', '#164E63', '#78350F', '#312E81'],
-};
 
 const POOL_STRIDE = 1;
 const ELLIPSIS = '…';

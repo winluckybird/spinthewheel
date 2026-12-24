@@ -126,7 +126,7 @@ test('XSS payloads in imported labels are never rendered as HTML', async ({ page
   await expect(page.getByLabel('Options (one per line)')).toHaveValue(/<img src=x/);
 });
 
-test('special characters and whitespace in labels survive the share round-trip', async ({ page }) => {
+test('special characters survive the share round-trip while outer whitespace is normalized', async ({ page }) => {
   await page.goto('/en/');
   const special = {
     version: 1,
@@ -136,11 +136,14 @@ test('special characters and whitespace in labels survive the share round-trip',
   };
 
   await importConfig(page, JSON.stringify(special));
-  await expect(page.getByLabel('Options (one per line)')).toHaveValue(' A\\|B \n😀\\|x');
+  await expect(page.getByLabel('Options (one per line)')).toHaveValue('A\\|B\n😀\\|x');
 
   await page.getByRole('button', { name: 'Apply options' }).click();
   await page.getByRole('button', { name: 'Export JSON' }).click();
-  expect(JSON.parse(await page.getByLabel('Share output').inputValue()).options).toEqual(special.options);
+  expect(JSON.parse(await page.getByLabel('Share output').inputValue()).options).toEqual([
+    { label: 'A|B' },
+    { label: '😀|x' },
+  ]);
 });
 
 test('export falls back to manual copy when clipboard is unavailable', async ({ page }) => {

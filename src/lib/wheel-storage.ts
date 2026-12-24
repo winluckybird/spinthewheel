@@ -6,6 +6,15 @@ import {
   type WheelOption,
   type WheelTheme,
 } from './wheel-engine';
+import {
+  CONTROL_CHARS,
+  escapeLabel,
+  lastUnescapedPipe,
+  MAX_LABEL_LENGTH,
+  MAX_OPTION_LINES,
+  parsePositiveWeight,
+  unescapeLabel,
+} from './wheel-primitives';
 
 export interface WheelConfigV1 {
   version: 1;
@@ -47,39 +56,66 @@ export const UNAVAILABLE = 'Local storage unavailable; could not save or load. W
 export const QUOTA_EXCEEDED =
   'Local storage is full; export your wheel or clear saved data. Wheel still works.';
 
-const MAX_LABEL_LENGTH = 100;
-const MAX_OPTIONS = 1000;
+const MAX_OPTIONS = MAX_OPTION_LINES;
 const MAX_DURATION = 5000;
 const MAX_REVOLUTIONS = 5;
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+export interface OptionsTextResult {
+  options: WheelOption[];
+  warnings: string[];
+}
 
 function keyFor(namespace: string): string {
   return `spin-the-wheel:${namespace}`;
 }
 
-function escapeLabel(label: string): string {
-  return label.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
-}
+export function parseOptionsTextWithWarnings(text: string): OptionsTextResult {
+  const lines = text.split(/\r\n|\r|\n/);
+  const warnings: string[] = [];
+  const options: WheelOption[] = [];
+  const skippedLines = Math.max(0, lines.length - MAX_OPTION_LINES);
 
-function unescapeLabel(label: string): string {
-  return label.replace(/\\([\\|])/g, '$1');
+  for (const [offset, line] of lines.slice(0, MAX_OPTION_LINES).entries()) {
+    const lineNumber = offset + 1;
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    const separator = lastUnescapedPipe(trimmed);
+    let label: string;
+    let weight: number | undefined;
+    if (separator !== -1) {
+      label = unescapeLabel(trimmed.slice(0, separator).trim());
+      const rawWeight = trimmed.slice(separator + 1).trim();
+      const parsedWeight = rawWeight.length > 0 ? parsePositiveWeight(rawWeight) : undefined;
+      if (rawWeight.length > 0 && parsedWeight === null) {
+        warnings.push(`Line ${lineNumber}: weight for "${label}" must be a positive number.`);
+        continue;
+      }
+      weight = parsedWeight ?? undefined;
+    } else {
+      label = unescapeLabel(trimmed);
+    }
+
+    if (label.length === 0) continue;
+    if (label.length > MAX_LABEL_LENGTH) {
+      warnings.push(`Line ${lineNumber}: label exceeds ${MAX_LABEL_LENGTH} characters and was skipped.`);
+      continue;
+    }
+    if (CONTROL_CHARS.test(label)) {
+      warnings.push(`Line ${lineNumber}: label contains unsupported control characters and was skipped.`);
+      continue;
+    }
+    options.push({ label, ...(weight === undefined ? {} : { weight }) });
+  }
+
+  if (skippedLines > 0) {
+    warnings.push(`Only the first ${MAX_OPTION_LINES} lines were kept; ${skippedLines} lines were skipped.`);
+  }
+  return { options, warnings };
 }
 
 export function parseOptionsText(text: string): WheelOption[] {
-  return text
-    .split('\n')
-    .filter((line) => line.trim().length > 0)
-    .map((line) => {
-      let separator = -1;
-      for (let index = 0; index < line.length; index += 1) {
-        if (line[index] === '|' && line[index - 1] !== '\\') separator = index;
-      }
-      if (separator === -1) return { label: unescapeLabel(line) };
-
-      const label = unescapeLabel(line.slice(0, separator));
-      const weight = Number(line.slice(separator + 1).trim());
-      return Number.isFinite(weight) && weight > 0 ? { label, weight } : { label: unescapeLabel(line) };
-    });
+  return parseOptionsTextWithWarnings(text).options;
 }
 
 export function optionsToText(options: WheelOption[]): string {

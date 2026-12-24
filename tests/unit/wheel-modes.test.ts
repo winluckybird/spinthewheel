@@ -55,7 +55,7 @@ describe('action mode state transitions', () => {
 
   it('restores the original option list when an elimination round is reset', () => {
     const after = applyActionMode('elimination', options, 1, {}).options;
-    expect(resetEliminationOptions(after, options)).toEqual(options);
+    expect(resetEliminationOptions(options)).toEqual(options);
     expect(after).toEqual([{ label: 'Alice' }, { label: 'Charlie' }]);
   });
 
