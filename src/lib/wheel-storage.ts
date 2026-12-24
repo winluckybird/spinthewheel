@@ -257,3 +257,242 @@ export function createWheelStorage(namespace: string) {
     },
   };
 }
+
+export const WHEEL_CATALOG_VERSION = 1;
+export const DEFAULT_WHEEL_NAME = 'My wheel';
+export const MAX_WHEELS = 50;
+const MAX_WHEEL_NAME_LENGTH = 60;
+const MAX_WHEEL_ID_LENGTH = 64;
+
+export const UNREADABLE_WHEEL_LIST = 'Saved wheels were unreadable; starting with the current wheel.';
+export const INVALID_WHEEL_NAME = 'Enter a wheel name (1–60 characters).';
+export const DUPLICATE_WHEEL_NAME = 'A wheel with that name already exists.';
+export const LAST_WHEEL_WARNING = 'Cannot delete the last saved wheel; rename it instead.';
+const TOO_MANY_WHEELS = 'Cannot save more than 50 wheels.';
+
+export interface NamedWheel {
+  id: string;
+  name: string;
+  config: WheelConfig;
+}
+
+export interface NamedWheelCatalog {
+  version: 1;
+  wheels: NamedWheel[];
+  activeId: string;
+}
+
+export interface NamedWheelCatalogResult {
+  catalog: NamedWheelCatalog | null;
+  warning?: string;
+  migrated?: boolean;
+}
+
+export type NamedWheelStateResult = StorageResult<NamedWheelCatalog>;
+
+export function normalizeWheelName(raw: string): string | null {
+  const name = raw.trim();
+  if (name.length === 0 || name.length > MAX_WHEEL_NAME_LENGTH || CONTROL_CHARS.test(name)) return null;
+  return name;
+}
+
+function copyConfig(config: WheelConfig): WheelConfig {
+  return {
+    version: CONFIG_VERSION,
+    options: config.options.map(copyOption),
+    theme: config.theme,
+    muted: config.muted,
+    spinBehavior: { ...config.spinBehavior },
+    noRepeat: config.noRepeat,
+    largeText: config.largeText,
+  };
+}
+
+function copyCatalog(catalog: NamedWheelCatalog): NamedWheelCatalog {
+  return {
+    version: WHEEL_CATALOG_VERSION,
+    wheels: catalog.wheels.map((wheel) => ({
+      id: wheel.id,
+      name: wheel.name,
+      config: copyConfig(wheel.config),
+    })),
+    activeId: catalog.activeId,
+  };
+}
+
+function nextWheelId(catalog: NamedWheelCatalog): string {
+  const used = new Set(catalog.wheels.map((wheel) => wheel.id));
+  let index = 1;
+  while (used.has(`wheel-${index}`)) index += 1;
+  return `wheel-${index}`;
+}
+
+export function createInitialWheelCatalog(config: WheelConfig, name = DEFAULT_WHEEL_NAME): NamedWheelCatalog {
+  const id = 'wheel-1';
+  return {
+    version: WHEEL_CATALOG_VERSION,
+    wheels: [{ id, name: normalizeWheelName(name) ?? DEFAULT_WHEEL_NAME, config: copyConfig(config) }],
+    activeId: id,
+  };
+}
+
+export function parseNamedWheelCatalog(value: unknown): NamedWheelCatalogResult {
+  const invalid: NamedWheelCatalogResult = { catalog: null, warning: UNREADABLE_WHEEL_LIST };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid;
+  const raw = value as Record<string, unknown>;
+  if (
+    raw.version !== WHEEL_CATALOG_VERSION ||
+    !Array.isArray(raw.wheels) ||
+    raw.wheels.length === 0 ||
+    raw.wheels.length > MAX_WHEELS ||
+    typeof raw.activeId !== 'string'
+  ) {
+    return invalid;
+  }
+
+  const wheels: NamedWheel[] = [];
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  for (const item of raw.wheels) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return invalid;
+    const entry = item as Record<string, unknown>;
+    if (
+      typeof entry.id !== 'string' ||
+      entry.id.length === 0 ||
+      entry.id.length > MAX_WHEEL_ID_LENGTH ||
+      ids.has(entry.id)
+    ) {
+      return invalid;
+    }
+    if (typeof entry.name !== 'string') return invalid;
+    const name = normalizeWheelName(entry.name);
+    if (!name || names.has(name.toLowerCase())) return invalid;
+    const parsed = parseWheelConfig(entry.config);
+    if (!parsed.value || parsed.migrated || parsed.warning) return invalid;
+    ids.add(entry.id);
+    names.add(name.toLowerCase());
+    wheels.push({ id: entry.id, name, config: parsed.value });
+  }
+  if (!ids.has(raw.activeId)) return invalid;
+  return { catalog: { version: WHEEL_CATALOG_VERSION, wheels, activeId: raw.activeId } };
+}
+
+export function addNamedWheel(
+  catalog: NamedWheelCatalog,
+  name: string,
+  config: WheelConfig,
+): NamedWheelStateResult {
+  const normalized = normalizeWheelName(name);
+  if (!normalized) return { value: null, warning: INVALID_WHEEL_NAME };
+  if (catalog.wheels.length >= MAX_WHEELS) return { value: null, warning: TOO_MANY_WHEELS };
+  if (catalog.wheels.some((wheel) => wheel.name.toLowerCase() === normalized.toLowerCase())) {
+    return { value: null, warning: DUPLICATE_WHEEL_NAME };
+  }
+  const id = nextWheelId(catalog);
+  const updated = copyCatalog(catalog);
+  updated.wheels.push({ id, name: normalized, config: copyConfig(config) });
+  updated.activeId = id;
+  return { value: updated };
+}
+
+export function renameNamedWheel(
+  catalog: NamedWheelCatalog,
+  id: string,
+  name: string,
+): NamedWheelStateResult {
+  const normalized = normalizeWheelName(name);
+  if (!normalized) return { value: null, warning: INVALID_WHEEL_NAME };
+  if (!catalog.wheels.some((wheel) => wheel.id === id)) return { value: null, warning: UNREADABLE_WHEEL_LIST };
+  if (
+    catalog.wheels.some(
+      (wheel) => wheel.id !== id && wheel.name.toLowerCase() === normalized.toLowerCase(),
+    )
+  ) {
+    return { value: null, warning: DUPLICATE_WHEEL_NAME };
+  }
+  const updated = copyCatalog(catalog);
+  updated.wheels.find((wheel) => wheel.id === id)!.name = normalized;
+  return { value: updated };
+}
+
+export function selectNamedWheel(catalog: NamedWheelCatalog, id: string): NamedWheelStateResult {
+  if (!catalog.wheels.some((wheel) => wheel.id === id)) return { value: null, warning: UNREADABLE_WHEEL_LIST };
+  const updated = copyCatalog(catalog);
+  updated.activeId = id;
+  return { value: updated };
+}
+
+export function deleteNamedWheel(catalog: NamedWheelCatalog, id: string): NamedWheelStateResult {
+  if (catalog.wheels.length <= 1) return { value: null, warning: LAST_WHEEL_WARNING };
+  const index = catalog.wheels.findIndex((wheel) => wheel.id === id);
+  if (index === -1) return { value: null, warning: UNREADABLE_WHEEL_LIST };
+  const updated = copyCatalog(catalog);
+  updated.wheels.splice(index, 1);
+  if (updated.activeId === id) {
+    updated.activeId = updated.wheels[Math.min(index, updated.wheels.length - 1)]!.id;
+  }
+  return { value: updated };
+}
+
+export function updateNamedWheelConfig(catalog: NamedWheelCatalog, config: WheelConfig): NamedWheelCatalog {
+  const updated = copyCatalog(catalog);
+  const active = updated.wheels.find((wheel) => wheel.id === updated.activeId);
+  if (active) active.config = copyConfig(config);
+  return updated;
+}
+
+function parseJsonOrNull(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function createNamedWheelStorage(namespace: string) {
+  const catalogKey = keyFor(`${namespace}:wheels`);
+  const legacy = createWheelStorage(namespace);
+
+  function readRaw(key: string): StorageResult<string | null> {
+    return withStore<string | null>((store) => ({ value: store.getItem(key) }), UNAVAILABLE);
+  }
+
+  return {
+    load(): NamedWheelCatalogResult {
+      const rawCatalog = readRaw(catalogKey);
+      if (rawCatalog.warning) return { catalog: null, warning: rawCatalog.warning };
+      if (rawCatalog.value) {
+        const parsed = parseNamedWheelCatalog(parseJsonOrNull(rawCatalog.value));
+        if (parsed.catalog) return parsed;
+        const fallback = legacy.load();
+        if (fallback.value) {
+          return {
+            catalog: createInitialWheelCatalog(fallback.value),
+            warning: UNREADABLE_WHEEL_LIST,
+            migrated: true,
+          };
+        }
+        return { catalog: null, warning: UNREADABLE_WHEEL_LIST };
+      }
+      const loaded = legacy.load();
+      if (loaded.value) {
+        return {
+          catalog: createInitialWheelCatalog(loaded.value),
+          warning: loaded.warning,
+          migrated: loaded.migrated,
+        };
+      }
+      return { catalog: null, warning: loaded.warning };
+    },
+
+    save(catalog: NamedWheelCatalog): StorageResult<null> {
+      const active = catalog.wheels.find((wheel) => wheel.id === catalog.activeId);
+      if (!active) return { value: null, warning: UNREADABLE_WHEEL_LIST };
+      return withStore<null>((store) => {
+        store.setItem(catalogKey, JSON.stringify(catalog));
+        store.setItem(keyFor(namespace), JSON.stringify(active.config));
+        return { value: null };
+      }, UNAVAILABLE);
+    },
+  };
+}

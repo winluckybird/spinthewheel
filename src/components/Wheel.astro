@@ -1,6 +1,6 @@
 ---
 import type { WheelOption } from '../lib/wheel-engine';
-import { optionsToText } from '../lib/wheel-storage';
+import { DEFAULT_WHEEL_NAME, optionsToText } from '../lib/wheel-storage';
 
 interface Props {
   id?: string;
@@ -21,7 +21,12 @@ const initialOptionsText = optionsToText(initialOptions);
 const resultId = `${id}-result`;
 ---
 
-<section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+<section
+  data-wheel-root={id}
+  data-wheel-storage-namespace={storageNamespace}
+  data-wheel-initial-options={initialOptionsText}
+  class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
+>
   <div
     data-wheel-canvas
     data-wheel-canvas-large-text="false"
@@ -121,6 +126,26 @@ const resultId = `${id}-result`;
       <ul data-wheel-history-list class="flex flex-col gap-1 text-sm"></ul>
       <p data-wheel-history-empty class="text-xs text-muted-foreground">No spins yet in this session.</p>
     </div>
+    <div class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+      <label class="text-sm font-medium" for={`${id}-wheel-select`}>Saved wheels</label>
+      <select id={`${id}-wheel-select`} data-wheel-select class="field-control w-full p-2">
+        <option value={DEFAULT_WHEEL_NAME}>{DEFAULT_WHEEL_NAME}</option>
+      </select>
+      <label class="text-sm font-medium" for={`${id}-wheel-name`}>Wheel name</label>
+      <input
+        id={`${id}-wheel-name`}
+        data-wheel-name
+        type="text"
+        maxlength="60"
+        class="field-control w-full p-2"
+      />
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-wheel-new class="btn-secondary px-3 py-2">New wheel</button>
+        <button type="button" data-wheel-rename class="btn-secondary px-3 py-2">Rename wheel</button>
+        <button type="button" data-wheel-save class="btn-secondary px-3 py-2">Save wheel</button>
+        <button type="button" data-wheel-delete class="btn-secondary px-3 py-2">Delete wheel</button>
+      </div>
+    </div>
     <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
   </div>
 </section>
@@ -133,7 +158,22 @@ const resultId = `${id}-result`;
     type SpinEasing,
     type WheelTheme,
   } from '../lib/wheel-engine';
-  import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
+  import {
+    addNamedWheel,
+    CONFIG_VERSION,
+    createInitialWheelCatalog,
+    createNamedWheelStorage,
+    DEFAULT_WHEEL_PREFERENCES,
+    deleteNamedWheel,
+    optionsToText,
+    parseOptionsText,
+    renameNamedWheel,
+    selectNamedWheel,
+    updateNamedWheelConfig,
+    type NamedWheel,
+    type NamedWheelCatalog,
+    type WheelConfig,
+  } from '../lib/wheel-storage';
   import { trackEvent } from '../lib/analytics';
 
   const PROMPT = 'Choose options and spin';
@@ -159,15 +199,28 @@ const resultId = `${id}-result`;
     const removeWinnerButton = root.querySelector<HTMLButtonElement>('[data-wheel-remove-winner]');
     const fullscreenButton = root.querySelector<HTMLButtonElement>('[data-wheel-fullscreen]');
     const largeTextButton = root.querySelector<HTMLButtonElement>('[data-wheel-large-text]');
+    const wheelSelect = root.querySelector<HTMLSelectElement>('[data-wheel-select]');
+    const wheelNameInput = root.querySelector<HTMLInputElement>('[data-wheel-name]');
+    const newWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-new]');
+    const renameWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-rename]');
+    const saveWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-save]');
+    const deleteWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-delete]');
 
     const namespace = root.dataset.wheelStorageNamespace;
-    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
+    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result || !wheelSelect || !wheelNameInput) {
       return;
     }
 
     const resultOutput = result;
     const storageStatusLine = storageStatus;
-    const storage = createWheelStorage(namespace);
+    const storage = createNamedWheelStorage(namespace);
+    let catalog: NamedWheelCatalog = createInitialWheelCatalog({
+      version: CONFIG_VERSION,
+      options: parseOptionsText(optionsInput.value),
+      theme: 'light',
+      muted: false,
+      ...DEFAULT_WHEEL_PREFERENCES,
+    });
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
     function syncPointerAngle(): void {
       canvas!.style.setProperty('--wheel-pointer-angle', `${engine.getPointerAngle()}deg`);
@@ -271,6 +324,10 @@ const resultId = `${id}-result`;
       else delete storageStatusLine.dataset.statusKind;
     }
 
+    function clearStorageWarning(): void {
+      reportStorageWarning();
+    }
+
     function ensureAudioContext(): AudioContext | null {
       if (muted || !window.AudioContext) return null;
       audioContext ??= new AudioContext();
@@ -339,8 +396,48 @@ const resultId = `${id}-result`;
       };
     }
 
+    function activeWheel(): NamedWheel {
+      return catalog.wheels.find((wheel) => wheel.id === catalog.activeId) ?? catalog.wheels[0]!;
+    }
+
+    function renderWheelList(): void {
+      wheelSelect.replaceChildren();
+      for (const wheel of catalog.wheels) {
+        const option = document.createElement('option');
+        option.value = wheel.name;
+        option.textContent = wheel.name;
+        wheelSelect.append(option);
+      }
+      wheelSelect.value = activeWheel().name;
+      wheelNameInput.value = activeWheel().name;
+    }
+
     function saveConfig(): void {
-      reportStorageWarning(storage.save(currentConfig()).warning);
+      catalog = updateNamedWheelConfig(catalog, currentConfig());
+      reportStorageWarning(storage.save(catalog).warning);
+    }
+
+    function activateWheel(wheel: NamedWheel): void {
+      const result = selectNamedWheel(catalog, wheel.id);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      applyStoredState(activeWheel().config);
+      resetSelection();
+      renderWheelList();
+      saveConfig();
+    }
+
+    function freshWheelConfig(): WheelConfig {
+      return {
+        version: CONFIG_VERSION,
+        options: parseOptionsText(root.dataset.wheelInitialOptions ?? ''),
+        theme: 'light',
+        muted: false,
+        ...DEFAULT_WHEEL_PREFERENCES,
+      };
     }
 
     function syncOptions(): void {
@@ -407,15 +504,72 @@ const resultId = `${id}-result`;
 
     const loaded = storage.load();
     reportStorageWarning(loaded.warning);
-    if (loaded.value) {
-      applyStoredState(loaded.value);
+    if (loaded.catalog) {
+      catalog = loaded.catalog;
+      applyStoredState(activeWheel().config);
       if (loaded.migrated) saveConfig();
     }
+    renderWheelList();
     syncOptions();
     syncSpinBehavior();
     applyTheme(themeSelect!.value as WheelTheme);
 
     applyButton.addEventListener('click', applyOptions);
+
+    wheelSelect.addEventListener('change', () => {
+      const wheel = catalog.wheels.find((entry) => entry.name === wheelSelect.value);
+      if (!wheel) return;
+      clearStorageWarning();
+      activateWheel(wheel);
+    });
+
+    newWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      let defaultName = `Wheel ${catalog.wheels.length + 1}`;
+      let suffix = 2;
+      while (catalog.wheels.some((wheel) => wheel.name.toLowerCase() === defaultName.toLowerCase())) {
+        defaultName = `Wheel ${catalog.wheels.length + suffix}`;
+        suffix += 1;
+      }
+      const requestedName = wheelNameInput.value.trim() || defaultName;
+      const result = addNamedWheel(catalog, requestedName, freshWheelConfig());
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      activateWheel(activeWheel());
+    });
+
+    renameWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      const result = renameNamedWheel(catalog, activeWheel().id, wheelNameInput.value);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      renderWheelList();
+      saveConfig();
+    });
+
+    saveWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      syncOptions();
+      resetSelection();
+      saveConfig();
+    });
+
+    deleteWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      const result = deleteNamedWheel(catalog, activeWheel().id);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      activateWheel(activeWheel());
+    });
 
     clearButton.addEventListener('click', () => {
       optionsInput!.value = '';

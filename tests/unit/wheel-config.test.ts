@@ -1,17 +1,31 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  addNamedWheel,
   CONFIG_VERSION,
+  createInitialWheelCatalog,
+  createNamedWheelStorage,
   createWheelStorage,
+  DEFAULT_WHEEL_NAME,
   DEFAULT_WHEEL_PREFERENCES,
+  deleteNamedWheel,
+  DUPLICATE_WHEEL_NAME,
+  INVALID_WHEEL_NAME,
   isQuotaExceededError,
+  LAST_WHEEL_WARNING,
   LEGACY_CONFIG_VERSION,
   migrateWheelConfigV1,
   OLD_VERSION_CONFIG,
+  parseNamedWheelCatalog,
   parseWheelConfig,
   QUOTA_EXCEEDED,
+  renameNamedWheel,
+  selectNamedWheel,
   UNAVAILABLE,
   UNREADABLE_CONFIG,
+  UNREADABLE_WHEEL_LIST,
   toLegacyWheelConfig,
+  updateNamedWheelConfig,
+  type NamedWheelCatalog,
   type WheelConfig,
   type WheelConfigV1,
 } from '../../src/lib/wheel-storage';
@@ -204,5 +218,180 @@ describe('createWheelStorage local persistence', () => {
     } as unknown as Storage);
 
     expect(createWheelStorage('home').save(v2Config)).toEqual({ value: null, warning: UNAVAILABLE });
+  });
+});
+
+const mathConfig: WheelConfig = {
+  ...v2Config,
+  options: [{ label: 'Math A' }, { label: 'Math B' }],
+  theme: 'light',
+  muted: false,
+};
+const readingConfig: WheelConfig = {
+  version: 2,
+  options: [{ label: 'Reading A' }, { label: 'Reading B' }],
+  theme: 'dark',
+  muted: true,
+  spinBehavior: { duration: 5000, revolutions: 5, easing: 'dramatic', direction: -1 },
+  noRepeat: true,
+  largeText: true,
+};
+
+describe('Multiple named wheels state', () => {
+  it('creates an initial named catalog from a single config with no data loss', () => {
+    const catalog = createInitialWheelCatalog(mathConfig);
+
+    expect(catalog.wheels).toHaveLength(1);
+    expect(catalog.wheels[0].name).toBe(DEFAULT_WHEEL_NAME);
+    expect(catalog.wheels[0].config).toEqual(mathConfig);
+    expect(catalog.activeId).toBe(catalog.wheels[0].id);
+  });
+
+  it('adds a second named wheel with isolated config and activates it', () => {
+    const initial = createInitialWheelCatalog(mathConfig);
+    const result = addNamedWheel(initial, 'Reading class', readingConfig);
+
+    expect(result.warning).toBeUndefined();
+    const catalog = result.value!;
+    expect(catalog.wheels).toHaveLength(2);
+    expect(catalog.activeId).toBe(catalog.wheels[1].id);
+    expect(catalog.wheels[0].config).toEqual(mathConfig);
+    expect(catalog.wheels[1]).toMatchObject({ name: 'Reading class', config: readingConfig });
+    expect(initial.wheels).toHaveLength(1);
+  });
+
+  it('rejects blank, overlong and duplicate wheel names with readable warnings', () => {
+    const initial = createInitialWheelCatalog(mathConfig);
+    const added = addNamedWheel(initial, 'Reading class', readingConfig).value!;
+
+    expect(addNamedWheel(initial, '   ', readingConfig)).toEqual({ value: null, warning: INVALID_WHEEL_NAME });
+    expect(addNamedWheel(initial, 'x'.repeat(61), readingConfig)).toEqual({ value: null, warning: INVALID_WHEEL_NAME });
+    expect(addNamedWheel(added, 'reading class', readingConfig)).toEqual({ value: null, warning: DUPLICATE_WHEEL_NAME });
+    expect(renameNamedWheel(added, added.wheels[0].id, 'reading class')).toEqual({
+      value: null,
+      warning: DUPLICATE_WHEEL_NAME,
+    });
+  });
+
+  it('renames a wheel without changing its config or active selection', () => {
+    const initial = createInitialWheelCatalog(mathConfig);
+    const result = renameNamedWheel(initial, initial.activeId, '  Math class  ');
+
+    expect(result.warning).toBeUndefined();
+    expect(result.value!.wheels[0]).toMatchObject({ name: 'Math class', config: mathConfig });
+    expect(result.value!.activeId).toBe(initial.activeId);
+  });
+
+  it('switches active wheel and updates only the active wheel config', () => {
+    const added = addNamedWheel(createInitialWheelCatalog(mathConfig), 'Reading class', readingConfig).value!;
+    const switched = selectNamedWheel(added, added.wheels[0].id).value!;
+    expect(switched.activeId).toBe(added.wheels[0].id);
+
+    const updated = updateNamedWheelConfig(switched, {
+      ...mathConfig,
+      options: [{ label: 'Math C' }],
+      theme: 'dark',
+    });
+    expect(updated.wheels[0].config.options).toEqual([{ label: 'Math C' }]);
+    expect(updated.wheels[0].config.theme).toBe('dark');
+    expect(updated.wheels[1].config).toEqual(readingConfig);
+    expect(switched.wheels[0].config).toEqual(mathConfig);
+    expect(selectNamedWheel(added, 'missing-id')).toEqual({ value: null, warning: UNREADABLE_WHEEL_LIST });
+  });
+
+  it('deletes a wheel and keeps a valid active wheel but refuses deleting the last one', () => {
+    const added = addNamedWheel(createInitialWheelCatalog(mathConfig), 'Reading class', readingConfig).value!;
+    const deleted = deleteNamedWheel(added, added.wheels[0].id).value!;
+
+    expect(deleted.wheels).toHaveLength(1);
+    expect(deleted.wheels[0].config).toEqual(readingConfig);
+    expect(deleted.activeId).toBe(deleted.wheels[0].id);
+    expect(deleteNamedWheel(deleted, deleted.activeId)).toEqual({ value: null, warning: LAST_WHEEL_WARNING });
+  });
+
+  it('validates catalog structure on parse', () => {
+    const valid = createInitialWheelCatalog(mathConfig);
+    expect(parseNamedWheelCatalog(valid).catalog).toEqual(valid);
+    expect(parseNamedWheelCatalog(null).warning).toBe(UNREADABLE_WHEEL_LIST);
+    expect(parseNamedWheelCatalog({ ...valid, version: 99 }).warning).toBe(UNREADABLE_WHEEL_LIST);
+    expect(parseNamedWheelCatalog({ ...valid, activeId: 'missing' }).warning).toBe(UNREADABLE_WHEEL_LIST);
+    expect(parseNamedWheelCatalog({ ...valid, wheels: [] }).warning).toBe(UNREADABLE_WHEEL_LIST);
+    const duplicated = addNamedWheel(valid, 'Second', readingConfig).value!;
+    expect(parseNamedWheelCatalog({ ...duplicated, wheels: [duplicated.wheels[0], { ...duplicated.wheels[1], name: DEFAULT_WHEEL_NAME }] }).warning)
+      .toBe(UNREADABLE_WHEEL_LIST);
+  });
+});
+
+describe('createNamedWheelStorage local persistence', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubStorage(seed: Record<string, string> = {}) {
+    const entries = new Map(Object.entries(seed));
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => entries.get(key) ?? null,
+      setItem: (key: string, value: string) => entries.set(key, value),
+    } as unknown as Storage);
+    return entries;
+  }
+
+  it('upgrades a legacy single-wheel v1 entry into an initial named wheel and mirrors the active config', () => {
+    const entries = stubStorage({ 'spin-the-wheel:home': JSON.stringify(legacyConfig) });
+    const storage = createNamedWheelStorage('home');
+
+    const loaded = storage.load();
+    expect(loaded.migrated).toBe(true);
+    expect(loaded.warning).toBeUndefined();
+    expect(loaded.catalog?.wheels).toHaveLength(1);
+    expect(loaded.catalog?.wheels[0]).toMatchObject({ name: DEFAULT_WHEEL_NAME, config: parseWheelConfig(legacyConfig).value });
+
+    const catalog = loaded.catalog!;
+    expect(storage.save(catalog)).toEqual({ value: null });
+    expect(JSON.parse(entries.get('spin-the-wheel:home:wheels')!)).toEqual(catalog);
+    expect(JSON.parse(entries.get('spin-the-wheel:home')!)).toEqual(parseWheelConfig(legacyConfig).value);
+    expect(storage.load()).toEqual({ catalog });
+  });
+
+  it('persists multiple named wheels and switches the mirrored active config on save', () => {
+    const entries = stubStorage();
+    const storage = createNamedWheelStorage('home');
+    const added = addNamedWheel(createInitialWheelCatalog(mathConfig), 'Reading class', readingConfig).value!;
+
+    expect(storage.save(added)).toEqual({ value: null });
+    expect(JSON.parse(entries.get('spin-the-wheel:home')!)).toEqual(readingConfig);
+    expect(storage.load().catalog).toEqual(added);
+
+    const switched = selectNamedWheel(added, added.wheels[0].id).value!;
+    expect(storage.save(switched)).toEqual({ value: null });
+    expect(JSON.parse(entries.get('spin-the-wheel:home')!)).toEqual(mathConfig);
+    expect(storage.load().catalog).toEqual(switched);
+  });
+
+  it('warns and falls back to the legacy config when the catalog is corrupt', () => {
+    stubStorage({
+      'spin-the-wheel:home:wheels': '{not json',
+      'spin-the-wheel:home': JSON.stringify(v2Config),
+    });
+    const loaded = createNamedWheelStorage('home').load();
+
+    expect(loaded.warning).toBe(UNREADABLE_WHEEL_LIST);
+    expect(loaded.catalog?.wheels).toHaveLength(1);
+    expect(loaded.catalog?.wheels[0].config).toEqual(v2Config);
+  });
+
+  it('returns a readable warning when storage is unavailable', () => {
+    vi.stubGlobal('localStorage', {
+      get getItem(): never {
+        throw new Error('storage denied');
+      },
+      setItem(): never {
+        throw new Error('storage denied');
+      },
+    } as unknown as Storage);
+    const storage = createNamedWheelStorage('home');
+
+    expect(storage.load().warning).toMatch(/could not save/i);
+    expect(storage.save(createInitialWheelCatalog(mathConfig)).warning).toMatch(/could not save/i);
   });
 });
