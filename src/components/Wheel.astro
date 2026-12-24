@@ -29,7 +29,9 @@ const resultId = `${id}-result`;
     role="img"
     aria-label="Random selection wheel"
     aria-describedby={resultId}
-  ></div>
+  >
+    <div data-wheel-confetti aria-hidden="true"></div>
+  </div>
 
   <div class="flex flex-col gap-4">
     <div>
@@ -74,6 +76,11 @@ const resultId = `${id}-result`;
     </div>
 
     <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
+    <div data-wheel-history role="group" aria-label="Recent results" class="flex flex-col gap-2">
+      <p class="text-sm font-medium">Recent results</p>
+      <ul data-wheel-history-list class="flex flex-col gap-1 text-sm"></ul>
+      <p data-wheel-history-empty class="text-xs text-muted-foreground">No spins yet in this session.</p>
+    </div>
     <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
   </div>
 </section>
@@ -88,6 +95,9 @@ const resultId = `${id}-result`;
   document.querySelectorAll<HTMLElement>('[data-wheel-root]').forEach((root) => {
     const optionsInput = root.querySelector<HTMLTextAreaElement>('[data-wheel-options]');
     const canvas = root.querySelector<HTMLElement>('[data-wheel-canvas]');
+    const confetti = root.querySelector<HTMLElement>('[data-wheel-confetti]');
+    const historyList = root.querySelector<HTMLUListElement>('[data-wheel-history-list]');
+    const historyEmpty = root.querySelector<HTMLElement>('[data-wheel-history-empty]');
     const applyButton = root.querySelector<HTMLButtonElement>('[data-wheel-apply]');
     const clearButton = root.querySelector<HTMLButtonElement>('[data-wheel-clear]');
     const spinButton = root.querySelector<HTMLButtonElement>('[data-wheel-spin]');
@@ -113,9 +123,67 @@ const resultId = `${id}-result`;
     let muted = false;
     let audioContext: AudioContext | null = null;
     let lastResultIndex: number | null = null;
+    let confettiTimer = 0;
+    const recentResults: { label: string; count: number }[] = [];
 
     function setPressed(button: HTMLButtonElement | null, active: boolean): void {
       button?.setAttribute('aria-pressed', String(active));
+    }
+
+    function clearConfetti(): void {
+      if (confettiTimer) window.clearTimeout(confettiTimer);
+      confettiTimer = 0;
+      confetti?.replaceChildren();
+    }
+
+    function launchConfetti(): void {
+      if (!confetti || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      clearConfetti();
+      const palette = ['var(--color-primary)', 'var(--color-accent)', 'var(--color-secondary)'];
+      for (let index = 0; index < 24; index += 1) {
+        const piece = document.createElement('span');
+        piece.dataset.wheelConfettiPiece = 'true';
+        piece.style.setProperty('--confetti-x', `${30 + Math.random() * 40}%`);
+        piece.style.setProperty('--confetti-dx', `${(Math.random() - 0.5) * 360}px`);
+        piece.style.setProperty('--confetti-dy', `${90 + Math.random() * 140}px`);
+        piece.style.setProperty('--confetti-rot', `${(Math.random() - 0.5) * 540}deg`);
+        piece.style.setProperty('--confetti-delay', `${Math.round(Math.random() * 120)}ms`);
+        piece.style.setProperty('--confetti-color', palette[index % palette.length]!);
+        confetti.append(piece);
+      }
+      confettiTimer = window.setTimeout(clearConfetti, 1350);
+    }
+
+    function speakResult(label: string): void {
+      if (muted || typeof window.speechSynthesis?.speak !== 'function' || typeof window.SpeechSynthesisUtterance !== 'function') return;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(label));
+    }
+
+    function recordResult(label: string): void {
+      if (!historyList) return;
+      const existing = recentResults.findIndex((entry) => entry.label === label);
+      if (existing >= 0) {
+        const [entry] = recentResults.splice(existing, 1);
+        entry.count += 1;
+        recentResults.unshift(entry);
+      } else {
+        recentResults.unshift({ label, count: 1 });
+      }
+      if (recentResults.length > 8) recentResults.length = 8;
+      historyList.replaceChildren();
+      for (const entry of recentResults) {
+        const item = document.createElement('li');
+        item.className = 'flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-card-foreground';
+        const name = document.createElement('span');
+        name.textContent = entry.label;
+        const count = document.createElement('span');
+        count.className = 'text-muted-foreground';
+        count.textContent = `×${entry.count}`;
+        item.append(name, count);
+        historyList.append(item);
+      }
+      if (historyEmpty) historyEmpty.hidden = true;
     }
 
     function reportStorageWarning(warning?: string): void {
@@ -138,7 +206,11 @@ const resultId = `${id}-result`;
 
     engine.subscribe((spinResult) => {
       resultOutput.textContent = spinResult.option.label;
+      resultOutput.setAttribute('data-winner', 'true');
       lastResultIndex = spinResult.index;
+      recordResult(spinResult.option.label);
+      launchConfetti();
+      speakResult(spinResult.option.label);
       playSound();
       trackEvent('wheel_spin', { wheel_id: namespace });
     });
@@ -175,7 +247,9 @@ const resultId = `${id}-result`;
 
     function resetSelection(): void {
       resultOutput.textContent = PROMPT;
+      resultOutput.removeAttribute('data-winner');
       lastResultIndex = null;
+      clearConfetti();
     }
 
     function applyOptions(): void {
@@ -222,6 +296,7 @@ const resultId = `${id}-result`;
     muteButton.addEventListener('click', () => {
       muted = !muted;
       setPressed(muteButton, muted);
+      if (muted) window.speechSynthesis?.cancel();
       saveConfig();
     });
 
