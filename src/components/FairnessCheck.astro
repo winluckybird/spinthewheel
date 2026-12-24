@@ -1,0 +1,142 @@
+---
+import { getCopy } from '../lib/copy';
+
+interface Props {
+  id?: string;
+  wheelNamespace: string;
+}
+
+const { id = 'fairness-check', wheelNamespace } = Astro.props;
+const titleId = `${id}-title`;
+const selfTestTitleId = `${id}-selftest-title`;
+---
+
+<section
+  data-fairness-root
+  data-fairness-wheel-namespace={wheelNamespace}
+  aria-labelledby={titleId}
+  class="card-surface mt-xl p-lg"
+>
+  <h2 id={titleId} class="font-heading text-xl font-semibold">{getCopy('en', 'fairness.title')}</h2>
+  <p class="mt-sm text-sm text-muted-foreground">{getCopy('en', 'fairness.explanation')}</p>
+
+  <h3 id={selfTestTitleId} class="mt-lg font-heading text-base font-semibold">
+    {getCopy('en', 'fairness.selftest.title')}
+  </h3>
+  <p class="mt-sm text-sm text-muted-foreground">{getCopy('en', 'fairness.selftest.description')}</p>
+
+  <div class="mt-md flex flex-wrap items-center gap-3">
+    <button type="button" data-fairness-run class="btn-secondary px-3 py-2">
+      {getCopy('en', 'fairness.selftest.run')}
+    </button>
+    <p data-fairness-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
+  </div>
+
+  <div data-fairness-results hidden class="mt-md">
+    <p data-fairness-summary aria-live="polite" aria-atomic="true" class="text-sm font-medium text-card-foreground"></p>
+    <div class="mt-sm overflow-x-auto">
+      <table data-fairness-table class="w-full border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-border text-left">
+            <th scope="col" class="py-2 pr-3 font-semibold">Option</th>
+            <th scope="col" class="py-2 pr-3 font-semibold">Expected</th>
+            <th scope="col" class="py-2 pr-3 font-semibold">Hits</th>
+            <th scope="col" class="py-2 font-semibold">Deviation (percentage points)</th>
+          </tr>
+        </thead>
+        <tbody data-fairness-body></tbody>
+      </table>
+    </div>
+    <p class="mt-sm text-xs text-muted-foreground">{getCopy('en', 'fairness.selftest.note')}</p>
+  </div>
+</section>
+
+<script>
+  import { runDistributionSelfTest } from '../lib/wheel-fairness';
+  import type { WheelOption } from '../lib/wheel-engine';
+  import type { WheelConfig } from '../lib/wheel-storage';
+
+  const SAMPLES = 10_000;
+  type ConfigResponseDetail = { namespace: string; config: WheelConfig };
+
+  document.querySelectorAll<HTMLElement>('[data-fairness-root]').forEach((root) => {
+    const namespace = root.dataset.fairnessWheelNamespace;
+    const runButton = root.querySelector<HTMLButtonElement>('[data-fairness-run]');
+    const status = root.querySelector<HTMLElement>('[data-fairness-status]');
+    const results = root.querySelector<HTMLElement>('[data-fairness-results]');
+    const summary = root.querySelector<HTMLElement>('[data-fairness-summary]');
+    const body = root.querySelector<HTMLTableSectionElement>('[data-fairness-body]');
+
+    if (!namespace || !runButton || !status || !results || !summary || !body) return;
+
+    let currentOptions: WheelOption[] | null = null;
+    document.addEventListener('wheel:config', (event) => {
+      const detail = (event as CustomEvent<ConfigResponseDetail>).detail;
+      if (detail.namespace === namespace) currentOptions = detail.config.options;
+    });
+
+    function setStatus(message: string): void {
+      status!.textContent = message;
+    }
+
+    function render(options: WheelOption[]): void {
+      let distribution;
+      try {
+        distribution = runDistributionSelfTest(options, SAMPLES);
+      } catch {
+        setStatus('Add at least one option before running the self-test.');
+        return;
+      }
+
+      setStatus('');
+      summary!.textContent =
+        `${SAMPLES.toLocaleString('en-US')} local draws · ` +
+        `Chi-square: ${distribution.chiSquare.toFixed(2)} · ` +
+        `Degrees of freedom: ${distribution.degreesOfFreedom} · ` +
+        `Largest deviation: ${(distribution.maxDeviation * 100).toFixed(2)} percentage points`;
+
+      const rows = distribution.buckets.map((bucket) => {
+        const row = document.createElement('tr');
+        row.className = 'border-b border-border';
+
+        const label = document.createElement('th');
+        label.scope = 'row';
+        label.className = 'py-2 pr-3 text-left font-medium break-all';
+        label.textContent = bucket.label;
+
+        const expected = document.createElement('td');
+        expected.dataset.fairnessExpected = '';
+        expected.className = 'py-2 pr-3 whitespace-nowrap';
+        expected.textContent = `${(bucket.expectedShare * 100).toFixed(0)}%`;
+
+        const hits = document.createElement('td');
+        hits.dataset.fairnessHits = '';
+        hits.className = 'py-2 pr-3 whitespace-nowrap';
+        hits.textContent = String(bucket.count);
+
+        const deviation = document.createElement('td');
+        deviation.dataset.fairnessDeviation = '';
+        deviation.className = 'py-2 whitespace-nowrap';
+        deviation.textContent = (bucket.deviation * 100).toFixed(2);
+
+        row.append(label, expected, hits, deviation);
+        return row;
+      });
+
+      body!.replaceChildren(...rows);
+      results!.hidden = false;
+    }
+
+    runButton.addEventListener('click', () => {
+      currentOptions = null;
+      document.dispatchEvent(
+        new CustomEvent('wheel:request-config', { detail: { namespace, mode: 'link' } }),
+      );
+      if (currentOptions) {
+        render(currentOptions);
+      } else {
+        setStatus('Wheel options are not available yet.');
+      }
+    });
+  });
+</script>

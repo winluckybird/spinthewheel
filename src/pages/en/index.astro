@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Wheel from '../../components/Wheel.astro';
 import WheelShare from '../../components/WheelShare.astro';
+import FairnessCheck from '../../components/FairnessCheck.astro';
 import ToolLinks from '../../components/ToolLinks.astro';
 import { getCopy } from '../../lib/copy';
 
@@ -39,6 +40,8 @@ const faqs = [
     <div class="mt-xl">
       <WheelShare id="home-share" wheelNamespace="home" />
     </div>
+
+    <FairnessCheck id="home-fairness" wheelNamespace="home" />
 
     <section aria-labelledby="how-to-use-title" class="card-surface mt-xl p-lg">
       <h2 id="how-to-use-title" class="font-heading text-xl font-semibold">{getCopy('en', 'home.usage.title')}</h2>

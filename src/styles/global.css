@@ -58,6 +58,7 @@
 
 [data-wheel-root] :where(button, select, textarea, input):not([type='checkbox']),
 [data-share-root] :where(button, textarea, input),
+[data-fairness-root] button,
 [data-consent-banner] button,
 [data-consent-settings] {
   min-height: 44px;
@@ -239,6 +240,30 @@ html.wheel-large-text {
 
 [data-wheel-canvas] {
   position: relative;
+  --wheel-pointer-angle: 0deg;
+}
+
+[data-wheel-pointer] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform: rotate(var(--wheel-pointer-angle));
+}
+
+[data-wheel-pointer-tip] {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  width: 6%;
+  height: 7%;
+  background-color: var(--color-on-primary);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: translateX(-50%);
+}
+
+[data-theme='dark'] [data-wheel-pointer-tip] {
+  background-color: var(--color-card-foreground);
 }
 
 [data-wheel-confetti] {
@@ -246,7 +271,7 @@ html.wheel-large-text {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
 
 [data-wheel-confetti-piece] {
