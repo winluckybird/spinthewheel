@@ -14,6 +14,7 @@ import {
   touchTargets,
   visibleTextColorPairs,
   wheelCanvasColors,
+  wheelSectorAtPointer,
 } from './support/helpers';
 
 const ALL_ROUTES = [
@@ -254,4 +255,31 @@ test('static SEO metadata and per-page canonicals stay unique across the site', 
   expect(new Set(titles).size).toBe(ALL_ROUTES.length);
   expect(new Set(descriptions).size).toBe(ALL_ROUTES.length);
   expect(new Set(canonicals).size).toBe(ALL_ROUTES.length);
+});
+
+test('visible pointer uses theme tokens and points at the winning sector', async ({ page }) => {
+  await page.goto('/en/name-wheel/');
+
+  const pointer = page.locator('[data-wheel-pointer]');
+  const tip = page.locator('[data-wheel-pointer-tip]');
+  const status = page.getByRole('status');
+
+  await expect(pointer).toBeVisible();
+  await expect(pointer).toHaveAttribute('aria-hidden', 'true');
+  await expect(tip).toBeVisible();
+  await expectStyles(pointer, { 'pointer-events': 'none', '--wheel-pointer-angle': '0deg' });
+  await expectStyles(tip, { 'background-color': LIGHT.onPrimary, opacity: '1' });
+
+  await selectDark(page);
+  await expectStyles(tip, { 'background-color': DARK.cardForeground, opacity: '1' });
+  await page.getByLabel('Theme').selectOption('light');
+
+  await page.getByLabel('Options (one per line)').fill('Alice\nBob');
+  await page.getByRole('button', { name: 'Apply options' }).click();
+  await page.getByRole('button', { name: 'Spin' }).click();
+  await expect(status).toHaveText(/^(Alice|Bob)$/);
+
+  const winner = (await status.textContent())?.trim();
+  const expectedSector = winner === 'Alice' ? LIGHT_SECTOR : 'rgb(219, 234, 254)';
+  expect(await wheelSectorAtPointer(page)).toBe(expectedSector);
 });
