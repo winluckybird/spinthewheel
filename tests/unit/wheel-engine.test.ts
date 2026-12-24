@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWheelEngine, type WheelOption } from '../../src/lib/wheel-engine';
+import {
+  createWheelEngine,
+  DEFAULT_SPIN_BEHAVIOR,
+  normalizeSpinBehavior,
+  resolveSpinBehavior,
+  type WheelOption,
+} from '../../src/lib/wheel-engine';
 
 const options: WheelOption[] = [
   { label: 'Alice' },
@@ -81,5 +87,39 @@ describe('WheelEngine public contract', () => {
     expect(engine.spin().option.label).toBe('Alice');
     engine.removeOption(0);
     expect(engine.spin().option.label).toBe('Bob');
+  });
+
+  it('normalizes spin behavior from explicit configuration', () => {
+    expect(normalizeSpinBehavior({
+      duration: 3200,
+      revolutions: 4,
+      easing: 'linear',
+      direction: -1,
+    })).toEqual({ duration: 3200, revolutions: 4, easing: 'linear', direction: -1 });
+    expect(normalizeSpinBehavior({ duration: -500, revolutions: 99, easing: 'unknown' as 'smooth', direction: 0 as 1 }))
+      .toEqual({ ...DEFAULT_SPIN_BEHAVIOR, duration: 0, revolutions: 5 });
+  });
+
+  it('skips the spin animation when reduced motion is requested', () => {
+    const behavior = { duration: 5000, revolutions: 5, easing: 'dramatic' as const, direction: -1 as const };
+    expect(resolveSpinBehavior(behavior, false)).toEqual(behavior);
+    expect(resolveSpinBehavior(behavior, true)).toEqual({ ...behavior, duration: 0, revolutions: 0 });
+  });
+
+  it('exposes spin behavior updates while preserving the spin contract', () => {
+    const listener = vi.fn();
+    const engine = createWheelEngine({ random: () => 0 });
+    engine.setOptions(options);
+    engine.subscribe(listener);
+    engine.setSpinBehavior({ duration: 2500, revolutions: 3, easing: 'dramatic', direction: -1 });
+
+    expect(engine.getSpinBehavior()).toEqual({
+      duration: 2500,
+      revolutions: 3,
+      easing: 'dramatic',
+      direction: -1,
+    });
+    expect(engine.spin()).toEqual({ index: 0, option: options[0] });
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
