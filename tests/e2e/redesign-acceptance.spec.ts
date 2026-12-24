@@ -283,3 +283,105 @@ test('visible pointer uses theme tokens and points at the winning sector', async
   const expectedSector = winner === 'Alice' ? LIGHT_SECTOR : 'rgb(219, 234, 254)';
   expect(await wheelSectorAtPointer(page)).toBe(expectedSector);
 });
+
+test('fullscreen shows only the enlarged canvas, pointer and result with an accessible exit control', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/name-wheel/');
+
+  const root = page.locator('[data-wheel-root]');
+  const canvas = page.locator('[data-wheel-canvas]');
+  const pointer = page.locator('[data-wheel-pointer-tip]');
+  const fullscreen = page.locator('[data-wheel-fullscreen]');
+  const result = page.getByRole('status');
+  const normalBox = (await canvas.boundingBox())!;
+
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'true');
+  await expect(fullscreen).toHaveText('Fullscreen');
+
+  const hiddenControls = [
+    ['Options', page.getByLabel('Options (one per line)')],
+    ['Apply options', page.getByRole('button', { name: 'Apply options' })],
+    ['Clear', page.getByRole('button', { name: 'Clear' })],
+    ['Spin', page.getByRole('button', { name: 'Spin' })],
+    ['Mute', page.getByRole('button', { name: 'Mute' })],
+    ['Large text', page.getByRole('button', { name: 'Large text' })],
+    ['Theme', page.getByLabel('Theme')],
+    ['Spin behavior', page.getByRole('group', { name: 'Spin behavior' })],
+  ] as const;
+  for (const [name, control] of hiddenControls) {
+    await expect(control, `${name} hides in fullscreen`).toBeHidden();
+  }
+
+  const columns = await root.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' '));
+  expect(columns.length, 'fullscreen grid has no sidebar column').toBe(1);
+  await expectStyles(root, { 'background-color': LIGHT.background });
+
+  const fullBox = (await canvas.boundingBox())!;
+  expect(fullBox.width).toBeGreaterThan(normalBox.width);
+  expect(Math.abs(fullBox.width - fullBox.height)).toBeLessThanOrEqual(1);
+  await expect(pointer).toBeVisible();
+  await expect(result).toBeVisible();
+  const resultSize = await result.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+  expect(resultSize).toBeGreaterThanOrEqual(24);
+
+  const rootTargets = (await touchTargets(page)).filter((target) => /^(button|select|textarea):/.test(target.label));
+  expect(rootTargets.length, 'only the exit control remains a wheel touch target').toBe(1);
+  expect(rootTargets[0].label).toBe('button: Fullscreen');
+  expect(rootTargets[0].height).toBeGreaterThanOrEqual(44);
+  expect(rootTargets[0].width).toBeGreaterThanOrEqual(44);
+
+  await focusFromTop(page, fullscreen);
+  await expect(fullscreen).toBeFocused();
+  await expectStyles(fullscreen, {
+    'outline-style': 'solid',
+    'outline-width': '3px',
+    'outline-color': LIGHT.ring,
+  });
+
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'false');
+  await expect(fullscreen).toBeFocused();
+  await expect(page.getByLabel('Options (one per line)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Spin' })).toBeVisible();
+  const restoredBox = (await canvas.boundingBox())!;
+  expect(restoredBox.width).toBeLessThanOrEqual(normalBox.width + 1);
+  const restoredColumns = await root.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' '));
+  expect(restoredColumns.length, 'layout sidebar is restored').toBe(2);
+});
+
+test('fullscreen result, pointer and exit control keep dark-theme tokens and contrast', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/name-wheel/');
+  await selectDark(page);
+
+  const root = page.locator('[data-wheel-root]');
+  const fullscreen = page.locator('[data-wheel-fullscreen]');
+  const tip = page.locator('[data-wheel-pointer-tip]');
+
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expectStyles(root, { 'background-color': DARK.background });
+  await expectStyles(tip, { 'background-color': DARK.cardForeground });
+  await focusFromTop(page, fullscreen);
+  await expectStyles(fullscreen, {
+    'outline-style': 'solid',
+    'outline-width': '3px',
+    'outline-color': DARK.ring,
+  });
+
+  const pairs = await visibleTextColorPairs(page);
+  expect(pairs.length).toBeGreaterThan(0);
+  const lowContrast = pairs
+    .map((pair) => ({ ...pair, ratio: contrastRatio(pair.foreground, pair.background) }))
+    .filter((pair) => pair.ratio < 4.5);
+  expect(lowContrast, 'dark fullscreen low-contrast text').toEqual([]);
+
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'false');
+  await expect(fullscreen).toBeFocused();
+  await expect(page.getByLabel('Options (one per line)')).toBeVisible();
+});

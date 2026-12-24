@@ -35,7 +35,7 @@ const resultId = `${id}-result`;
     </div>
   </div>
 
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-4" data-wheel-controls>
     <div>
       <label class="mb-1 block text-sm font-medium" for={`${id}-options`}>Options (one per line)</label>
       <textarea
@@ -109,12 +109,12 @@ const resultId = `${id}-result`;
       </div>
     </fieldset>
 
-    <div role="group" aria-label="Display options" class="flex flex-wrap gap-2">
+    <div role="group" aria-label="Display options" data-wheel-display-controls class="flex flex-wrap gap-2">
       <button type="button" data-wheel-fullscreen aria-pressed="false" class="btn-secondary px-3 py-2">Fullscreen</button>
       <button type="button" data-wheel-large-text aria-pressed="false" class="btn-secondary px-3 py-2">Large text</button>
     </div>
 
-    <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
+    <output id={resultId} data-wheel-result data-wheel-result-area role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
     <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
   </div>
 </section>
@@ -332,6 +332,7 @@ const resultId = `${id}-result`;
     });
 
     if (fullscreenButton && typeof root.requestFullscreen === 'function') {
+      fullscreenButton.title = 'Enter fullscreen';
       fullscreenButton.addEventListener('click', () => {
         const active = document.fullscreenElement === root;
         const action = active ? document.exitFullscreen() : root.requestFullscreen();
@@ -340,7 +341,12 @@ const resultId = `${id}-result`;
       document.addEventListener('fullscreenchange', () => {
         const active = document.fullscreenElement === root;
         setPressed(fullscreenButton, active);
-        if (active) trackEvent('projector_mode', { enabled: true });
+        fullscreenButton.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+        if (active) {
+          trackEvent('projector_mode', { enabled: true });
+        } else if (fullscreenButton.isConnected) {
+          fullscreenButton.focus();
+        }
       });
     } else if (fullscreenButton) {
       fullscreenButton.disabled = true;
