@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const NAME_WHEEL_URL = '/en/name-wheel/';
 
-test('name wheel loads its preset, metadata, and static content', async ({ page, browser }) => {
+test('name wheel loads its preset, metadata, and static content', async ({ page, browser }, testInfo) => {
   await page.goto(NAME_WHEEL_URL);
 
   await expect(page.locator('h1')).toHaveText('Name Wheel');
@@ -21,9 +21,12 @@ test('name wheel loads its preset, metadata, and static content', async ({ page,
   );
   await expect(page.getByLabel('Options (one per line)')).toHaveValue('Alice\nBob\nCharlie\nDiana');
 
-  const noJsContext = await browser.newContext({ javaScriptEnabled: false });
+  const noJsContext = await browser.newContext({
+    javaScriptEnabled: false,
+    baseURL: testInfo.project.use.baseURL,
+  });
   const noJsPage = await noJsContext.newPage();
-  await noJsPage.goto(`http://127.0.0.1:4321${NAME_WHEEL_URL}`);
+  await noJsPage.goto(NAME_WHEEL_URL);
   await expect(noJsPage.locator('h1')).toBeVisible();
   await expect(noJsPage.getByLabel('Options (one per line)')).toHaveValue('Alice\nBob\nCharlie\nDiana');
   await noJsContext.close();

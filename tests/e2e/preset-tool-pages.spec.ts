@@ -128,12 +128,15 @@ for (const pageInfo of TOOL_PAGES) {
   });
 }
 
-test('all tool pages keep meaningful content without JavaScript', async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
+test('all tool pages keep meaningful content without JavaScript', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    baseURL: testInfo.project.use.baseURL,
+  });
   const page = await context.newPage();
 
   for (const pageInfo of TOOL_PAGES) {
-    await page.goto(`http://127.0.0.1:4321/en/${pageInfo.slug}/`);
+    await page.goto(`/en/${pageInfo.slug}/`);
     await expect(page.locator('h1')).toHaveText(pageInfo.h1);
     await expect(page.getByLabel('Options (one per line)')).toContainText(pageInfo.firstOption);
   }
