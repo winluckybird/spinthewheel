@@ -26,6 +26,8 @@ async function buildId(): Promise<string> {
     'public/manifest.webmanifest',
     'public/icons/icon-192.png',
     'public/icons/icon-512.png',
+    'public/fonts/Inter-Variable.woff2',
+    'public/fonts/OFL.txt',
   ].map((file) => path.join(root, file));
 
   const hash = createHash('sha256');
@@ -38,7 +40,7 @@ async function buildId(): Promise<string> {
 
 export const GET: APIRoute = async () => {
   const cacheName = `spin-the-wheel-${await buildId()}`;
-  const precacheUrls = ['/en/', ...toolPaths, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+  const precacheUrls = ['/en/', ...toolPaths, '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/fonts/Inter-Variable.woff2'];
 
   const body = `const CACHE_PREFIX = 'spin-the-wheel-';
 const CACHE_NAME = '${cacheName}';
@@ -98,6 +100,7 @@ function isCacheable(url) {
   return url.pathname.startsWith('/en/')
     || url.pathname.startsWith('/_astro/')
     || url.pathname.startsWith('/icons/')
+    || url.pathname.startsWith('/fonts/')
     || url.pathname === '/manifest.webmanifest'
     || devAssetPrefixes.some((prefix) => url.pathname.startsWith(prefix));
 }
