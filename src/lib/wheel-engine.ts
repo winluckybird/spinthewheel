@@ -1,4 +1,12 @@
 import { Wheel } from 'spin-wheel';
+import {
+  createSectorPalette,
+  formatWheelLabel,
+  LARGE_TEXT_MIN_LABEL_FONT_SIZE,
+  MIN_LABEL_FONT_SIZE,
+  resolveWheelLabelFont,
+  WHEEL_BASE_CANVAS_SIZE,
+} from './wheel-presentation';
 
 export type RandomSource = () => number;
 export type WheelTheme = 'light' | 'dark';
@@ -76,11 +84,13 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   let pendingSpinResult: SpinResult | null = null;
   let noRepeat = false;
   let drawnIndices = new Set<number>();
+  let currentTheme: WheelTheme = config.theme ?? 'light';
 
   function syncPalette(theme: WheelTheme): void {
     if (!wheel) return;
-    wheel.itemBackgroundColors = WHEEL_THEMES[theme].backgrounds;
-    wheel.itemLabelColors = WHEEL_THEMES[theme].labelColors;
+    const { backgrounds, labelColor } = createSectorPalette(theme, wheel.items.length);
+    wheel.itemBackgroundColors = backgrounds;
+    wheel.itemLabelColors = [labelColor];
   }
 
   let wheel: Wheel | null = null;
@@ -89,9 +99,13 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       items: [],
       isInteractive: true,
       pointerAngle: 0,
-      itemBackgroundColors: WHEEL_THEMES[config.theme ?? 'light'].backgrounds,
-      itemLabelColors: WHEEL_THEMES[config.theme ?? 'light'].labelColors,
+      itemLabelFont: resolveWheelLabelFont(config.container),
+      itemBackgroundColors: WHEEL_THEMES[currentTheme].backgrounds,
+      itemLabelColors: WHEEL_THEMES[currentTheme].labelColors,
     });
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => wheel?.refresh());
+    }
     wheel.onRest = () => {
       if (!wheel) return;
       const result = pendingSpinResult;
@@ -115,7 +129,18 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
   }
 
   function syncWheelItems(): void {
-    if (wheel) wheel.items = options.map((option) => ({ label: option.label, weight: option.weight }));
+    if (!wheel) return;
+    const labelMaxWidth =
+      (WHEEL_BASE_CANVAS_SIZE * wheel.radius / 2) *
+      (wheel.itemLabelRadius - wheel.itemLabelRadiusMax) *
+      (wheel.itemLabelAlign === 'center' ? 2 : 1);
+    const minFontSize = wheel.itemLabelFontSizeMax > 100 ? LARGE_TEXT_MIN_LABEL_FONT_SIZE : MIN_LABEL_FONT_SIZE;
+    const sectorAngleDeg = options.length > 0 ? 360 / options.length : 360;
+    wheel.items = options.map((option) => ({
+      label: formatWheelLabel(option.label, { maxWidth: labelMaxWidth, minFontSize, sectorAngleDeg }),
+      weight: option.weight,
+    }));
+    syncPalette(currentTheme);
   }
 
   function pickIndex(): number {
@@ -204,6 +229,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
 
     setTheme(theme): void {
       assertActive();
+      currentTheme = theme;
       syncPalette(theme);
     },
 
@@ -211,6 +237,7 @@ export function createWheelEngine(config: WheelEngineConfig = {}): WheelEngine {
       assertActive();
       if (!wheel) return;
       wheel.itemLabelFontSizeMax = enabled ? 130 : 100;
+      syncWheelItems();
     },
 
     destroy(): void {
