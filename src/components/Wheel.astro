@@ -1,6 +1,6 @@
 ---
 import type { WheelOption } from '../lib/wheel-engine';
-import { optionsToText } from '../lib/wheel-storage';
+import { DEFAULT_WHEEL_NAME, optionsToText } from '../lib/wheel-storage';
 
 interface Props {
   id?: string;
@@ -21,7 +21,12 @@ const initialOptionsText = optionsToText(initialOptions);
 const resultId = `${id}-result`;
 ---
 
-<section data-wheel-root={id} data-wheel-storage-namespace={storageNamespace} class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+<section
+  data-wheel-root={id}
+  data-wheel-storage-namespace={storageNamespace}
+  data-wheel-initial-options={initialOptionsText}
+  class="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem]"
+>
   <div
     data-wheel-canvas
     data-wheel-canvas-large-text="false"
@@ -36,7 +41,7 @@ const resultId = `${id}-result`;
     <div data-wheel-confetti aria-hidden="true"></div>
   </div>
 
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-4" data-wheel-controls>
     <div>
       <label class="mb-1 block text-sm font-medium" for={`${id}-options`}>Options (one per line)</label>
       <textarea
@@ -110,7 +115,7 @@ const resultId = `${id}-result`;
       </div>
     </fieldset>
 
-    <div role="group" aria-label="Display options" class="flex flex-wrap gap-2">
+    <div role="group" aria-label="Display options" data-wheel-display-controls class="flex flex-wrap gap-2">
       <button type="button" data-wheel-fullscreen aria-pressed="false" class="btn-secondary px-3 py-2">Fullscreen</button>
       <button type="button" data-wheel-large-text aria-pressed="false" class="btn-secondary px-3 py-2">Large text</button>
     </div>
@@ -145,11 +150,31 @@ const resultId = `${id}-result`;
       <ul data-wheel-weights-list class="flex max-h-48 flex-col gap-1 overflow-y-auto"></ul>
     </div>
 
-    <output id={resultId} data-wheel-result role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
+    <output id={resultId} data-wheel-result data-wheel-result-area role="status" aria-live="polite" aria-atomic="true" class="min-h-6 font-body font-semibold text-card-foreground">Choose options and spin</output>
     <div data-wheel-history role="group" aria-label="Recent results" class="flex flex-col gap-2">
       <p class="text-sm font-medium">Recent results</p>
       <ul data-wheel-history-list class="flex flex-col gap-1 text-sm"></ul>
       <p data-wheel-history-empty class="text-xs text-muted-foreground">No spins yet in this session.</p>
+    </div>
+    <div class="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+      <label class="text-sm font-medium" for={`${id}-wheel-select`}>Saved wheels</label>
+      <select id={`${id}-wheel-select`} data-wheel-select class="field-control w-full p-2">
+        <option value={DEFAULT_WHEEL_NAME}>{DEFAULT_WHEEL_NAME}</option>
+      </select>
+      <label class="text-sm font-medium" for={`${id}-wheel-name`}>Wheel name</label>
+      <input
+        id={`${id}-wheel-name`}
+        data-wheel-name
+        type="text"
+        maxlength="60"
+        class="field-control w-full p-2"
+      />
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-wheel-new class="btn-secondary px-3 py-2">New wheel</button>
+        <button type="button" data-wheel-rename class="btn-secondary px-3 py-2">Rename wheel</button>
+        <button type="button" data-wheel-save class="btn-secondary px-3 py-2">Save wheel</button>
+        <button type="button" data-wheel-delete class="btn-secondary px-3 py-2">Delete wheel</button>
+      </div>
     </div>
     <p data-wheel-storage-status aria-live="polite" class="min-h-4 text-xs text-muted-foreground"></p>
   </div>
@@ -171,7 +196,22 @@ const resultId = `${id}-result`;
     resetEliminationOptions,
     type WheelActionMode,
   } from '../lib/wheel-modes';
-  import { CONFIG_VERSION, createWheelStorage, parseOptionsText, optionsToText, type WheelConfig } from '../lib/wheel-storage';
+  import {
+    addNamedWheel,
+    CONFIG_VERSION,
+    createInitialWheelCatalog,
+    createNamedWheelStorage,
+    DEFAULT_WHEEL_PREFERENCES,
+    deleteNamedWheel,
+    optionsToText,
+    parseOptionsText,
+    renameNamedWheel,
+    selectNamedWheel,
+    updateNamedWheelConfig,
+    type NamedWheel,
+    type NamedWheelCatalog,
+    type WheelConfig,
+  } from '../lib/wheel-storage';
   import { trackEvent } from '../lib/analytics';
 
   const PROMPT = 'Choose options and spin';
@@ -205,16 +245,29 @@ const resultId = `${id}-result`;
     const importButton = root.querySelector<HTMLButtonElement>('[data-wheel-import-button]');
     const importWarning = root.querySelector<HTMLElement>('[data-wheel-import-warning]');
     const weightsList = root.querySelector<HTMLUListElement>('[data-wheel-weights-list]');
+    const wheelSelect = root.querySelector<HTMLSelectElement>('[data-wheel-select]');
+    const wheelNameInput = root.querySelector<HTMLInputElement>('[data-wheel-name]');
+    const newWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-new]');
+    const renameWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-rename]');
+    const saveWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-save]');
+    const deleteWheelButton = root.querySelector<HTMLButtonElement>('[data-wheel-delete]');
 
     const namespace = root.dataset.wheelStorageNamespace;
     const rootId = root.dataset.wheelRoot ?? 'wheel';
-    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result) {
+    if (!namespace || !optionsInput || !canvas || !applyButton || !clearButton || !spinButton || !muteButton || !themeSelect || !result || !wheelSelect || !wheelNameInput) {
       return;
     }
 
     const resultOutput = result;
     const storageStatusLine = storageStatus;
-    const storage = createWheelStorage(namespace);
+    const storage = createNamedWheelStorage(namespace);
+    let catalog: NamedWheelCatalog = createInitialWheelCatalog({
+      version: CONFIG_VERSION,
+      options: parseOptionsText(optionsInput.value),
+      theme: 'light',
+      muted: false,
+      ...DEFAULT_WHEEL_PREFERENCES,
+    });
     const engine = createWheelEngine({ container: canvas, theme: 'light' });
     function syncPointerAngle(): void {
       canvas!.style.setProperty('--wheel-pointer-angle', `${engine.getPointerAngle()}deg`);
@@ -315,7 +368,10 @@ const resultId = `${id}-result`;
     }
 
     function reportStorageWarning(warning?: string): void {
-      if (storageStatusLine) storageStatusLine.textContent = warning ?? '';
+      if (!storageStatusLine) return;
+      storageStatusLine.textContent = warning ?? '';
+      if (warning) storageStatusLine.dataset.statusKind = 'error';
+      else delete storageStatusLine.dataset.statusKind;
     }
 
     function renderWeights(): void {
@@ -375,19 +431,50 @@ const resultId = `${id}-result`;
       renderModeStatus();
     }
 
-    function playSound(): void {
-      if (muted || !window.AudioContext) return;
-      audioContext ??= new AudioContext();
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
-      gain.gain.setValueAtTime(0.08, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
-      oscillator.connect(gain).connect(audioContext.destination);
-      oscillator.start();
-      oscillator.stop(audioContext.currentTime + 0.12);
+    function clearStorageWarning(): void {
+      reportStorageWarning();
     }
+
+    function ensureAudioContext(): AudioContext | null {
+      if (muted || !window.AudioContext) return null;
+      audioContext ??= new AudioContext();
+      if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});
+      return audioContext;
+    }
+
+    function releaseAudio(): void {
+      const context = audioContext;
+      audioContext = null;
+      if (context && context.state !== 'closed') void context.close().catch(() => {});
+    }
+
+    function playTone(context: AudioContext, frequency: number, start: number, duration: number, peak: number, type: OscillatorType = 'sine'): void {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, context.currentTime);
+      gain.gain.setValueAtTime(peak, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration);
+    }
+
+    function playTick(): void {
+      const context = ensureAudioContext();
+      if (!context) return;
+      playTone(context, 1100, context.currentTime, 0.02, 0.04, 'triangle');
+    }
+
+    function playFinish(): void {
+      const context = ensureAudioContext();
+      if (!context) return;
+      const start = context.currentTime;
+      playTone(context, 523.25, start, 0.22, 0.09);
+      playTone(context, 783.99, start + 0.13, 0.24, 0.09);
+    }
+
+    engine.onCurrentIndexChange(() => playTick());
 
     engine.subscribe((spinResult) => {
       syncPointerAngle();
@@ -398,7 +485,7 @@ const resultId = `${id}-result`;
       recordResult(spinResult.option.label);
       launchConfetti();
       speakResult(spinResult.option.label);
-      playSound();
+      playFinish();
       trackEvent('wheel_spin', { wheel_id: namespace });
 
       if (actionMode === 'elimination') {
@@ -418,6 +505,8 @@ const resultId = `${id}-result`;
       renderModeStatus();
     });
 
+    window.addEventListener('pagehide', releaseAudio);
+
     function currentConfig(): WheelConfig {
       return {
         version: CONFIG_VERSION,
@@ -430,8 +519,48 @@ const resultId = `${id}-result`;
       };
     }
 
+    function activeWheel(): NamedWheel {
+      return catalog.wheels.find((wheel) => wheel.id === catalog.activeId) ?? catalog.wheels[0]!;
+    }
+
+    function renderWheelList(): void {
+      wheelSelect.replaceChildren();
+      for (const wheel of catalog.wheels) {
+        const option = document.createElement('option');
+        option.value = wheel.name;
+        option.textContent = wheel.name;
+        wheelSelect.append(option);
+      }
+      wheelSelect.value = activeWheel().name;
+      wheelNameInput.value = activeWheel().name;
+    }
+
     function saveConfig(): void {
-      reportStorageWarning(storage.save(currentConfig()).warning);
+      catalog = updateNamedWheelConfig(catalog, currentConfig());
+      reportStorageWarning(storage.save(catalog).warning);
+    }
+
+    function activateWheel(wheel: NamedWheel): void {
+      const result = selectNamedWheel(catalog, wheel.id);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      applyStoredState(activeWheel().config);
+      resetSelection();
+      renderWheelList();
+      saveConfig();
+    }
+
+    function freshWheelConfig(): WheelConfig {
+      return {
+        version: CONFIG_VERSION,
+        options: parseOptionsText(root.dataset.wheelInitialOptions ?? ''),
+        theme: 'light',
+        muted: false,
+        ...DEFAULT_WHEEL_PREFERENCES,
+      };
     }
 
     function syncOptions(): void {
@@ -491,6 +620,7 @@ const resultId = `${id}-result`;
       spinning = true;
       try {
         engine.spin();
+        ensureAudioContext();
       } catch {
         spinning = false;
       }
@@ -505,10 +635,12 @@ const resultId = `${id}-result`;
 
     const loaded = storage.load();
     reportStorageWarning(loaded.warning);
-    if (loaded.value) {
-      applyStoredState(loaded.value);
+    if (loaded.catalog) {
+      catalog = loaded.catalog;
+      applyStoredState(activeWheel().config);
       if (loaded.migrated) saveConfig();
     }
+    renderWheelList();
     syncOptions();
     syncSpinBehavior();
     applyTheme(themeSelect!.value as WheelTheme);
@@ -516,6 +648,61 @@ const resultId = `${id}-result`;
     renderModeStatus();
 
     applyButton.addEventListener('click', applyOptions);
+
+    wheelSelect.addEventListener('change', () => {
+      const wheel = catalog.wheels.find((entry) => entry.name === wheelSelect.value);
+      if (!wheel) return;
+      clearStorageWarning();
+      activateWheel(wheel);
+    });
+
+    newWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      let defaultName = `Wheel ${catalog.wheels.length + 1}`;
+      let suffix = 2;
+      while (catalog.wheels.some((wheel) => wheel.name.toLowerCase() === defaultName.toLowerCase())) {
+        defaultName = `Wheel ${catalog.wheels.length + suffix}`;
+        suffix += 1;
+      }
+      const requestedName = wheelNameInput.value.trim() || defaultName;
+      const result = addNamedWheel(catalog, requestedName, freshWheelConfig());
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      activateWheel(activeWheel());
+    });
+
+    renameWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      const result = renameNamedWheel(catalog, activeWheel().id, wheelNameInput.value);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      renderWheelList();
+      saveConfig();
+    });
+
+    saveWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      syncOptions();
+      resetSelection();
+      saveConfig();
+    });
+
+    deleteWheelButton?.addEventListener('click', () => {
+      clearStorageWarning();
+      const result = deleteNamedWheel(catalog, activeWheel().id);
+      if (!result.value) {
+        reportStorageWarning(result.warning);
+        return;
+      }
+      catalog = result.value;
+      activateWheel(activeWheel());
+    });
 
     clearButton.addEventListener('click', () => {
       optionsInput!.value = '';
@@ -611,6 +798,7 @@ const resultId = `${id}-result`;
     });
 
     if (fullscreenButton && typeof root.requestFullscreen === 'function') {
+      fullscreenButton.title = 'Enter fullscreen';
       fullscreenButton.addEventListener('click', () => {
         const active = document.fullscreenElement === root;
         const action = active ? document.exitFullscreen() : root.requestFullscreen();
@@ -619,7 +807,12 @@ const resultId = `${id}-result`;
       document.addEventListener('fullscreenchange', () => {
         const active = document.fullscreenElement === root;
         setPressed(fullscreenButton, active);
-        if (active) trackEvent('projector_mode', { enabled: true });
+        fullscreenButton.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+        if (active) {
+          trackEvent('projector_mode', { enabled: true });
+        } else if (fullscreenButton.isConnected) {
+          fullscreenButton.focus();
+        }
       });
     } else if (fullscreenButton) {
       fullscreenButton.disabled = true;
@@ -639,7 +832,7 @@ const resultId = `${id}-result`;
     });
 
     document.addEventListener('wheel:request-config', (event) => {
-      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' }>).detail;
+      const detail = (event as CustomEvent<{ namespace: string; mode: 'link' | 'json' | 'download' }>).detail;
       if (detail.namespace !== namespace) return;
       document.dispatchEvent(
         new CustomEvent('wheel:config', { detail: { ...detail, config: currentConfig() } }),

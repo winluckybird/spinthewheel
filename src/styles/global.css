@@ -56,6 +56,16 @@
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-ring) 25%, transparent);
 }
 
+[data-status-kind='error'] {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-destructive);
+  color: var(--color-on-destructive);
+  font-weight: 600;
+}
+
 [data-wheel-root] :where(button, select, textarea, input):not([type='checkbox']),
 [data-share-root] :where(button, textarea, input),
 [data-fairness-root] button,
@@ -230,12 +240,35 @@ html.wheel-large-text {
   padding: 2rem;
   overflow: auto;
   background: var(--color-background);
-  grid-template-columns: minmax(0, 1fr) 22rem;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 1.5rem;
 }
 
 [data-wheel-root]:fullscreen [data-wheel-canvas] {
+  width: min(80vh, 100%);
   max-height: 80vh;
+}
+
+[data-wheel-root]:fullscreen [data-wheel-controls] > :not([data-wheel-result-area]):not([data-wheel-display-controls]) {
+  display: none;
+}
+
+[data-wheel-root]:fullscreen [data-wheel-display-controls] > :not([data-wheel-fullscreen]) {
+  display: none;
+}
+
+[data-wheel-root]:fullscreen [data-wheel-fullscreen] {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+}
+
+[data-wheel-root]:fullscreen [data-wheel-result-area] {
+  text-align: center;
+  font-size: clamp(1.5rem, 4vw, 3rem);
 }
 
 [data-wheel-canvas] {

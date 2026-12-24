@@ -162,7 +162,12 @@ test('fullscreen surface follows the active theme', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await expectStyles(root, { 'background-color': LIGHT.background });
 
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
   await selectDark(page);
+
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await expectStyles(root, { 'background-color': DARK.background });
 
   await fullscreen.click();
